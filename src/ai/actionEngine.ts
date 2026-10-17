@@ -270,7 +270,11 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
     }
     const fingerprint = JSON.stringify([action.action, action.args ?? {}]);
     const previous = seen.get(fingerprint);
-    if (previous) { results.push(previous); continue; }
+    if (previous) {
+      if (action.alias && previous.objectId) aliases.set(action.alias, previous.objectId);
+      results.push({ ...previous, alias: action.alias });
+      continue;
+    }
     const permission = evaluateAIActionPermission(action.action);
     let result: HeisenbergActionResult;
 

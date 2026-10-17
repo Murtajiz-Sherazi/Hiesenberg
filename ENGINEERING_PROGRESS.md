@@ -66,3 +66,14 @@ No automatic worker schedule, closed-browser notification delivery, authenticato
 3. Inspect the Vercel preview status. Use a separate test Supabase/Redis configuration before any live write acceptance tests; do not insert synthetic records into the production owner document.
 4. Verify live login/step-up, successful chat/actions and cross-device persistence on the isolated preview. Confirm backup coverage and practice restore in an isolated project.
 5. Continue the deferred milestone work above; only request production release approval after the acceptance gates are satisfied. Never merge main implicitly.
+
+## Remote verification and protected preview handoff
+
+- Draft review: https://github.com/Murtajiz-Sherazi/Hiesenberg/pull/1 (unmerged).
+- Source checkpoint `54f5ad1`: GitHub Actions run 39072930271 completed SUCCESS, including Linux Node 24 install, regression tests, production build, HTTP auth checks and Chromium browser workflows. Vercel deployment AjQj9G8d3bLEt7UYWDzwtM9ttbjK reported SUCCESS/Ready.
+- Preview alias: https://hiesenberg-git-feature-heisenberg-v-5dcc77-murtajizali5477-2328.vercel.app . Opening it redirects to Vercel SSO; live application smoke checks are blocked by sign-in. Protection was not disabled or bypassed.
+- Requested owner input: sign into the protected preview and confirm whether Preview uses isolated Supabase/Redis. Until confirmed, remote checks must remain read-only. Local Redis is absent; do not infer live Redis configuration from that fact.
+- Final review fix: deduplicated AI actions now bind every alias to the original confirmed object, so dependent milestone/task creation can safely reference a repeated alias. Added a regression. Local `npm test`: 21 groups PASS; production build PASS after this fix. This follow-up does not merge main.
+- Main remains `98c09f7`; the production database was never written or migrated. Only the owner's unrelated `Favorites/` folder remains untracked.
+
+Resume at preview authentication/environment isolation, then run the acceptance matrix against disposable test storage. Continue the deferred features listed above before declaring full V1 acceptance. Do not treat a green deployment status as a successful live workflow test.

@@ -15,6 +15,19 @@ test('action contracts reject malformed proposals, deny unknown actions and dedu
   assert.equal(state().data.goals.length, 1);
   assert.equal((await engine.executeHeisenbergActions([{ action: 'disable_security' }]))[0].status, 'denied');
 });
+
+test('deduplicated actions still bind every alias for dependent operations', async () => {
+  const { load, state } = databaseFixture();
+  const { executeHeisenbergActions } = load('src/ai/actionEngine.ts');
+  const results = await executeHeisenbergActions([
+    {action:'create_goal',alias:'first',args:{name:'One shared goal'}},
+    {action:'create_goal',alias:'second',args:{name:'One shared goal'}},
+    {action:'create_mini_goal',args:{goalId:'$second',name:'Linked milestone'}},
+  ],'alias-replay-test');
+  assert.equal(state().data.goals.length,1);
+  assert.equal(results[2].status,'executed');
+  assert.equal(state().data.miniGoals[0].goalId,state().data.goals[0].id);
+});
 test('protected goal actions remain pending until owner route verification, execute atomically and reject replay', async () => {
   const { load, service } = databaseFixture();
   const goal = await service.createGoal({ name: 'Protected' });

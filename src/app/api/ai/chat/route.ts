@@ -1,116 +1,38 @@
-import {
-  NextRequest,
-  NextResponse,
-} from "next/server";
-
-import {
-  chatWithProfessorHeisenberg,
-  type HeisenbergChatMessage,
-} from "@/ai/openaiClient";
-
+import { NextResponse } from "next/server";
+import { chatWithProfessorHeisenberg } from "@/ai/openaiClient";
+import { beginMessage, finishMessage } from "@/application/conversations";
+import { HeisenbergService, ValidationError } from "@/application/heisenbergService";
+import { repository } from "@/infrastructure/jsonFileRepository";
+import { apiError, jsonBody } from "@/lib/api";
+import { reserveAICall } from "@/application/aiBudget";
 export const runtime = "nodejs";
+export const maxDuration = 60;
+const service = new HeisenbergService(repository);
 
-interface ChatRequestBody {
-  message?: string;
-  history?: HeisenbergChatMessage[];
-  goalId?: string;
-}
-
-export async function POST(
-  request: NextRequest
-) {
+export async function POST(request: Request) {
+  let threadId: string | undefined;
+  let requestId: string | undefined;
+  let began = false;
   try {
-    const body =
-      (await request.json()) as
-        ChatRequestBody;
-
-    const message =
-      body.message?.trim();
-
-    if (!message) {
-      return NextResponse.json(
-        {
-          error:
-            "A message is required.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const history =
-      Array.isArray(body.history)
-        ? body.history.filter(
-            (
-              item
-            ): item is HeisenbergChatMessage =>
-              Boolean(
-                item &&
-                  (item.role ===
-                    "user" ||
-                    item.role ===
-                      "assistant") &&
-                  typeof item.content ===
-                    "string"
-              )
-          )
-        : [];
-
-    const result =
-      await chatWithProfessorHeisenberg({
-        message,
-        history,
-        goalId: body.goalId,
-      });
-
-    return NextResponse.json(result);
+    const body = await jsonBody(request);
+    if (typeof body.threadId !== "string" || typeof body.requestId !== "string" || typeof body.message !== "string") throw new ValidationError("Conversation, request ID and message are required.");
+    threadId = body.threadId; requestId = body.requestId;
+    const { thread, reply } = await beginMessage(threadId, requestId, body.message);
+    if (reply) return NextResponse.json({ message: reply.content, actions: reply.actions, thread });
+    began = true;
+    const executionId = `${threadId}-${requestId}`;
+    const saved = await service.getSetting(`private.actions.${executionId}`);
+    const previousActions = saved ? JSON.parse(saved.value) : undefined;
+    if (!previousActions) await reserveAICall("chat");
+    const result = previousActions ? {
+      message: previousActions.map((action: { status: string; action: string; message: string }) => `${action.status}: ${action.action} — ${action.message}`).join("\n\n"), actions: previousActions,
+    } : await chatWithProfessorHeisenberg({ message: body.message,
+      history: thread.messages.filter(message => message.id !== requestId && message.status === "sent").slice(-20),
+      goalId: typeof body.goalId === "string" ? body.goalId : undefined, executionId });
+    const updated = await finishMessage(threadId, requestId, result);
+    return NextResponse.json({ ...result, thread: updated });
   } catch (error) {
-    if (error instanceof SyntaxError) {
-      return NextResponse.json(
-        {
-          error:
-            "Request body must contain valid JSON.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Unknown AI error.";
-
-    console.error(
-      "Professor Heisenberg chat failed:",
-      error
-    );
-
-    /*
-     * Configuration errors are exposed clearly
-     * during development so we know exactly
-     * what still needs wiring.
-     */
-    if (
-      message.includes(
-        "GEMINI_API_KEY"
-      )
-    ) {
-      return NextResponse.json(
-        { error: message },
-        { status: 503 }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        error:
-          "Professor Heisenberg could not respond.",
-        detail:
-          process.env.NODE_ENV ===
-          "development"
-            ? message
-            : undefined,
-      },
-      { status: 500 }
-    );
+    if (began && threadId && requestId) { try { await finishMessage(threadId, requestId); } catch { /* Preserve pending request for recovery. */ } }
+    return apiError(error);
   }
 }

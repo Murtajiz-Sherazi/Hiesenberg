@@ -1,15 +1,54 @@
-# Heisenberg deployment — incomplete security review
+# Heisenberg deployment and verification
 
-1. Create a private Supabase project. Run `supabase/schema.sql` in SQL editor. Enable database backups/PITR as your plan supports.
-2. Choose a Golden Key (8–16 digits/symbols, no letters). On your own machine run `node scripts/create-golden-key.mjs 'YOUR_KEY'`. Store the key securely. Never paste it into ChatGPT or GitHub.
-3. Set Vercel Production environment variables: `GEMINI_API_KEY`, optional `GEMINI_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the three generated authentication values. Also set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from an Upstash Redis database's REST connection settings (use a read/write token). Never prefix secrets with NEXT_PUBLIC_.
-4. Deploy Next.js using Vercel; build command `npm run build`. Visit `/login` and enter Golden Key.
-5. Before using real data, verify login, rejection of wrong key, persistence across devices, creating/editing goals and tasks, simultaneous changes, logout, and restore from backup.
+This is a private, single-owner Next.js application. Release work stays on a feature branch until the owner explicitly approves a production release. Do not reset Supabase or run schema initialization against an existing project without checking its current schema and backup first.
 
-## Known release blockers
-- Login uses atomic Redis counters: 5 attempts per IP and 30 globally per 15-minute window, including successful and malformed attempts. Missing/unavailable Redis fails closed with 503; exceeded limits return 429 and Retry-After. Counters are shared across instances/deployments using the same Redis database. Outside Vercel, forwarded IP headers are not trusted and a shared local bucket is used. Vercel supplies `VERCEL=1` automatically. Verify Redis connectivity before production use; this repository does not provision Redis.
-- Attackers can temporarily exhaust the shared owner's login budget. Existing sessions remain usable. Edge/WAF abuse protection is recommended for stronger availability guarantees.
-- One-owner design, not multi-account/demo-key ready.
-- Database optimistic concurrency rejects conflicting writes rather than silently losing data, but does not auto-retry.
-- Chat and R&D reliability, background worker, self-modification, backup restore, and end-to-end acceptance tests are not completed.
-- Do NOT consider this archive production-ready until blockers are addressed and a full build/integration test passes.
+## Runtime configuration
+
+Keep all configuration server-side, without `NEXT_PUBLIC_` prefixes:
+
+- `SUPABASE_URL` and the legacy JWT `SUPABASE_SERVICE_ROLE_KEY`: the existing Supabase project and its server service-role key. The current REST adapter sends the key as both `apikey` and Bearer authorization. Review compatibility before migrating to newer Supabase secret keys.
+- `GEMINI_API_KEY`: Google AI Studio key; `GEMINI_MODEL` is optional and defaults to `gemini-3.8-flash`.
+- `HEISENBERG_KEY_SALT`, `HEISENBERG_KEY_HASH`, `HEISENBERG_SESSION_SECRET`: generated locally by `scripts/create-golden-key.mjs` from the owner's Golden Key. Never put the Golden Key itself in source or chat.
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`: existing Redis REST connection and read/write token. Login and protected-action step-up fail closed when Redis is missing or unavailable. Counters allow 5 attempts/IP and 30 globally per 15 minutes; verification attempts count against the same budget. Vercel supplies `VERCEL=1`; forwarded client IPs are trusted only there.
+
+Set the appropriate Vercel environment scope. A Preview deployment must use a separate test Supabase project and Redis database for write acceptance tests; do not run synthetic records against the production owner's data. No services or paid plans are provisioned by this repository.
+
+## Verification
+
+Use Node 24 for the test scripts:
+
+```
+npm ci
+npm test
+npm run build
+node scripts/auth.integration.cjs
+node scripts/browser.integration.cjs
+```
+
+On Windows, browser tests use installed Chrome. On CI/Linux, install the bundled browser first with `npx playwright install --with-deps chromium`. HTTP/browser tests override every service credential and use a disposable local Supabase REST mock. They never write to the owner's database.
+
+Optional live checks: `node --env-file=.env.local scripts/check-services.cjs`. This prints status only, reads the owner revision, checks model access and sends Redis PING. Adding `--generate` makes one synthetic Gemini request capped at 16 output tokens; it sends no personal application data.
+
+## Persistence and behavior
+
+The existing owner JSON document and CAS RPC are preserved. Service operations use one snapshot, commit once and retry only confirmed revision conflicts (maximum 3 attempts). Unknown network outcomes are not automatically replayed. AI action receipts, audits and replay ledgers commit atomically. A failed action rolls back to its savepoint. Invalid stored collections fail closed rather than being replaced with empty data. New JSON fields do not require a schema migration, but old application versions will not understand these new features.
+
+Progress is completed weight / applicable weight. Skipped and cancelled tasks are excluded; legacy missing/non-positive weights use unit weight. Empty goals are 0%, never complete. Dashboard progress uses active goals and their combined task weights; pressure is priority-weighted across active goals. A snapshot endpoint prevents different dashboard sections from reading different revisions.
+
+Conversations are stored as protected settings, separately from curated memory. Requests have stable IDs, failed messages remain saved, and retries cannot duplicate a previously committed action batch. Limits: 100 conversations, 300 messages per thread, 8,000 input characters; no silent history deletion. AI receives at most 12 recent messages (2,000 characters each), bounded context and only implemented tools. Daily UTC budgets are 100 chat generations and 10 research attempts, with at most 4,096 output tokens per response. Provider retries and job attempts are bounded; these limits are cost controls, not a billing guarantee.
+
+Research is explicitly manual. The owner reviews the objective and clicks Run public-web research. Jobs have atomic claims, unique leases, a 30-second provider timeout, stale-lease recovery after 2 minutes and at most 3 attempts before a deliberate new run. Failed retry attempts back off. Reports are saved evidence digests with provenance labels and limitations, not independently verified facts. Saved snapshots may be refreshed deliberately.
+
+Daily check-ins are deduplicated in-app when the Notifications view opens. No delivery while the browser is closed is promised. Idea review/warning phases are computed from recorded update dates and are not a background scheduler. Archived/expired records remain intact. Monthly reports use recorded completion timestamps and current progress snapshots; they do not reconstruct unknown historical month-end state.
+
+## Release gates and remaining work
+
+- Verify Preview configuration, live Redis, login, owner step-up and cross-device writes on an isolated test database. Local mocked tests do not prove the live RPC permissions or Redis configuration.
+- Confirm existing Supabase backup/PITR coverage and test a restore in an isolated environment before changing production data. This branch does not reset, migrate, back up or restore production.
+- Authenticator 2FA and per-session revocation are not implemented. Sessions expire after 30 days; logout clears the browser cookie, and changing the signing secret revokes all sessions. Golden Key step-up is not a second factor.
+- Login budget exhaustion can temporarily deny new logins. Edge/WAF abuse protection can improve availability; no paid service is enabled here.
+- Destructive deletion, sensitive export and security-policy changes remain unavailable to Professor. Do not add them until stronger authorization/recovery is verified.
+- Automatic schedules, closed-browser notifications, configurable idea timing UI, real file uploads, protected conversation deletion, full historical analytics and tested backup restoration remain separate milestones. The manual workflows do not claim these capabilities.
+- The JSON state architecture remains suitable only for bounded owner data. Monitor document size and latency; chat/audit growth needs a retention/export or incremental migration design before it becomes large. No history is silently discarded.
+
+Main is not merged and no production release is authorized by a passing build alone. See `ENGINEERING_PROGRESS.md` and `docs/ROUTE_INVENTORY.md` for handoff details.

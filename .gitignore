@@ -46,4 +46,7 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+artifacts/
+playwright-report/
+test-results/
 next-env.d.ts

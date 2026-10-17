@@ -1,0 +1,17 @@
+import { repository } from "@/infrastructure/jsonFileRepository";
+import { HeisenbergService } from "@/application/heisenbergService";
+import { getInsights } from "@/application/insights";
+const service = new HeisenbergService(repository);
+export async function getDashboard() {
+  return repository.runTransaction!(async () => {
+    const insights = await getInsights();
+    const goals = await Promise.all(insights.details.map(async item => ({ ...item.goal,
+      progress: item.progress.progressPercent, pressure: item.accountability.pressure,
+      miniGoals: await Promise.all((await service.listMiniGoals(item.goal.id)).map(async mini => ({ ...mini, tasks: await service.listTasksByMiniGoal(mini.id) }))),
+    })));
+    return { goals, inbox: await service.listInboxItems(), ideas: await service.listIdeas(),
+      research: await repository.listResearchProjects(), decisions: await repository.listDecisions(),
+      patterns: await service.listPatterns(), memories: await service.listMemories(),
+      overallProgress: insights.overallProgress, overallPressure: insights.overallPressure };
+  });
+}

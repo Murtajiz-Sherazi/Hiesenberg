@@ -1,0 +1,68 @@
+# Heisenberg V1 engineering progress
+
+## Release boundary
+
+Work from `98c09f7` on `feature/heisenberg-v1-reliability`. Main and production must remain unchanged until owner approval. No production database writes or schema migrations are part of this work. Untracked `Favorites/` belongs to the owner and is excluded from commits.
+
+## Audit and baseline
+
+- Next.js App Router: one client dashboard, login, 46 API route files. `src/proxy.ts` gates all private pages/APIs. Golden Key scrypt verification, signed 30-day cookies, Redis-backed login limits. No Supabase Auth or multi-account model.
+- `HeisenbergService` (8,956 lines, much blank spacing) validates domain workflows. `domain/entities.ts` defines goals → milestones → weighted tasks, proof, activity, commitments, ideas, inbox, research/findings/sources, decisions, memories, patterns, experiments, approvals, overrides, notifications, interventions, health snapshots, security/audit/recovery records and settings.
+- `progressEngine` computes weighted completion; `accountabilityEngine` computes explainable pressure and health. The UI parser fails to read the actual `{goal: {progressPercent}, miniGoals}` response. Completed task counts in storage are separate from this display defect.
+- `JsonFileRepository` actually uses Supabase REST, a single owner JSON document and a revision-checked RPC; there is no file fallback. Each method independently reads/writes, so a service-level read/modify/write and queue claim can still overwrite stale application values despite CAS. `InMemoryRepository` is a test adapter.
+- AI: `openaiClient` calls Gemini REST, builds context, parses action envelopes and calls `actionEngine`. `tools.ts` advertises more actions than the executor implements. `permissions` fails to route `require_approval` to pending approvals. Generated prose is shown before it has been reconciled with execution results. Context/history are unbounded. Memory extraction/learning helpers are not integrated into the chat path.
+- Chat lives only in React state. The composer needs explicit Enter/Shift+Enter behavior. No approvals interface. Research UI calls lowercase `/report`, but only uppercase `/Report` exists. Background research is a manual POST endpoint; no scheduler, lease recovery or reliable retry path.
+- The existing ivory marble/oxblood/gold UI already includes a gyroscope, clock, responsive rules and reduced motion. Preserve these while fixing workflows; login still uses green styling. Dashboard silently converts API failures into empty datasets.
+- Existing tests: `scripts/auth.test.cjs` and production HTTP `scripts/auth.integration.cjs`. Baseline build PASS; 3 authentication groups PASS; 180 private-route HTTP assertions PASS. No existing domain, persistence, action-contract or browser regression suite; no CI workflow.
+
+## Milestones / implementation sequence
+
+1. Foundation: document route inventory, verify service connectivity read-only, add domain/persistence/AI regression harness and CI; retain fail-closed authentication.
+2. Goals: authoritative progress parsing, consistent transactional reads/writes, completion idempotency, task/goal editing and regression tests.
+3. Professor: protected persistent conversations, bounded history/context, validated/action-confirmed results, approvals UI with Golden Key step-up; no fictional completion.
+4. Intelligence: expose existing accountability, ideas/decisions/memory/pattern functionality with truthful limits; expand tests and safe editing.
+5. Research: fix route casing, readable sourced reports, manual worker timeout/recovery; automatic scheduling remains unavailable until configured and verified.
+6. Visual polish: preserve marble identity, remove remaining green login palette, keyboard/mobile accessibility, usable persistent Professor workspace.
+7. Hardening: notifications/reports, authenticated browser smoke tests, build/CI and feature-branch push; verify preview if hosting access is available. Owner approval remains required for main.
+
+## Unverified external requirements
+
+Supabase RPC permissions/write behavior, live Redis limits, live Gemini generation, multi-device persistence and Vercel preview/production behavior need separately recorded results. Never infer these from a successful build. Authenticator 2FA, per-session revocation and automatic background scheduling are not yet implemented. No paid services may be provisioned without approval.
+
+## Verified implementation checkpoint — 2026-10-18
+
+Implemented on the feature branch (not a production release):
+
+- Foundation: 103-module source/route inventory; regression/HTTP/browser harness; least-privilege GitHub Actions checks; Next.js security update to 16.3.8 with compatible sharp/source-map-js patches; zero reported production dependency vulnerabilities.
+- Goal reliability: snapshot dashboard, correct weighted progress decoding, legacy weight defaults, empty/removed/reopened-task handling, repeated completion idempotency, goal/milestone/task editors, text proof capture, and auditable lifecycle requests.
+- Persistence: request-local AsyncLocalStorage transactions, CAS-only retry (3 attempts), per-action savepoint rollback, atomic domain/audit commits, fail-closed collection validation, preservation of unknown JSON fields. No schema changes and no production database writes were made.
+- Professor: cloud-stored titled conversations, timestamps/search, saved failed messages and stable-ID retry, bounded context/history/output, truthful action receipts, matching advertised/executable contracts, replay ledger, low-cost daily budgets, safe Markdown subset, Enter vs Shift+Enter, expandable workspace and rename preference.
+- Authorization: visible pending approvals, rate-limited Golden Key step-up, expiry checks, atomic approval/execution/audit, replay rejection. Private settings namespaces cannot be edited through the generic settings API. Overrides also require step-up. Mutation origin checks use the browser-facing host; security headers prevent embedding and content sniffing.
+- Intelligence: deterministic Reality Check, priority-weighted pressure, recorded baseline comparison with UNKNOWN when data is absent, pattern evidence labels, hypothesis-only AI pattern creation, idea capture/on-hold/archive/restart, atomic idea-to-goal conversion with a 24-hour first action and 3-day review, memory correction, decision outcome recording, activity history, saved monthly snapshots and deduplicated daily in-app check-ins.
+- Research: lowercase route fixed, current/saved evidence digests, evidence/source capture, explicit manual execution, queue capacity preservation, atomic claims, leases, timeout, stale-worker exclusion and bounded retry/backoff. No scheduler or paid service was provisioned.
+- Visuals: preserved marble/oxblood/gold identity, gyroscope, clock and reduced-motion behavior; removed remaining green login palette; responsive persistent chat. Desktop/mobile screenshots were inspected in `artifacts/` (ignored, synthetic data only).
+
+### Checkpoint test results
+
+- `npm run build`: PASS on Next.js 16.3.8.
+- `npm test`: 20 test groups PASS (authentication, progress, persistence, concurrent writes/completion, rollback, AI contracts/replay, protected execution, conversation recovery, queue claims, reporting/check-ins and step-up rejection).
+- `node scripts/auth.integration.cjs`: 224 private API HTTP checks PASS; missing Redis fails closed.
+- `node scripts/browser.integration.cjs`: PASS for goal/milestone/task creation, completion/reopen/refresh progress, evidence, persistent failed conversation, Shift+Enter, report route, saved monthly report, daily notification deduplication, idea conversion, memory correction and mobile overflow/runtime checks. These use a disposable mock, not production Supabase.
+- `npm audit --omit=dev`: zero vulnerabilities.
+- Live read-only Supabase check: HTTP 200, owner row present. No personal record contents printed.
+- Live Gemini model lookup: HTTP 200. One synthetic generation (maximum 16 output tokens) returned text, HTTP 200. No application data was sent.
+- Local Redis: NOT CONFIGURED. Live Redis throttling and real owner step-up remain unverified.
+
+### Architectural boundaries / unfinished acceptance items
+
+This checkpoint is not full V1 acceptance. Preserve the single JSON document initially; monitor growth before expanding retention. Conversation/action/audit growth still needs a tested retention or incremental migration strategy. The fake REST adapter proves application logic, not production RPC grants or multi-device write behavior.
+
+No automatic worker schedule, closed-browser notification delivery, authenticator 2FA, per-session revocation, destructive data export/deletion, protected conversation deletion, real file uploads, configurable idea timing UI or tested backup restore is claimed. Idea phases are observational/manual; monthly reports cannot reconstruct unrecorded historical state. The original large service and identity modules remain; new responsibilities were extracted into focused modules rather than blindly replacing them.
+
+### Next exact actions
+
+1. Push the verified feature branch and open a draft pull request. Record CI and preview results below.
+2. Verify GitHub checks against Linux/Node 24 and resolve any platform-specific failures.
+3. Inspect the Vercel preview status. Use a separate test Supabase/Redis configuration before any live write acceptance tests; do not insert synthetic records into the production owner document.
+4. Verify live login/step-up, successful chat/actions and cross-device persistence on the isolated preview. Confirm backup coverage and practice restore in an isolated project.
+5. Continue the deferred milestone work above; only request production release approval after the acceptance gates are satisfied. Never merge main implicitly.

@@ -49,6 +49,7 @@ test('every private API route rejects absent, forged and expired sessions', () =
   }
   assert.equal(proxy(request('/')).status, 307);
   assert.equal(proxy(request('/login')).headers.get('x-middleware-next'), '1');
+  assert.equal(proxy(new NextRequest('https://example.test/api/auth/login', {method:'POST',headers:{origin:'https://other.test'}})).status,403);
   const broken = load('src/proxy.ts', {}, { '@/lib/session': load('src/lib/session.ts') });
   assert.equal(broken.proxy(request('/api/goals', session.createSession())).status, 401);
 });

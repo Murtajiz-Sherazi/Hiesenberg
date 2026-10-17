@@ -1,5 +1,15 @@
 
 "use client";
+import { ProfessorWorkspace } from "@/components/ProfessorWorkspace";
+import { IntelligenceWorkspace } from "@/components/IntelligenceWorkspace";
+import { RecordEditor } from "@/components/RecordEditor";
+import { TaskEvidence } from "@/components/TaskEvidence";
+import { ResearchActions } from "@/components/ResearchActions";
+import { GoalControls } from "@/components/GoalControls";
+import { PreferencesPanel } from "@/components/PreferencesPanel";
+import { KnowledgeControls } from "@/components/KnowledgeControls";
+import { IdeaCapture, IdeaControls } from "@/components/IdeaWorkspace";
+
 
 import {
   FormEvent,
@@ -8,9 +18,14 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from "react";
 
 type View =
+  | "activity"
+  | "reality"
+  | "notifications"
+  | "tasks"
   | "command"
   | "goals"
   | "inbox"
@@ -69,6 +84,10 @@ type AIState =
 const NAV: Array<{ id: View; label: string }> = [
   { id: "command", label: "Command Center" },
   { id: "goals", label: "Goals" },
+  { id: "tasks", label: "Tasks" },
+  { id: "reality", label: "Reality Check" },
+  { id: "notifications", label: "Notifications" },
+  { id: "activity", label: "Activity" },
   { id: "inbox", label: "Inbox" },
   { id: "ideas", label: "Ideas" },
   { id: "research", label: "R&D" },
@@ -97,50 +116,12 @@ function numeric(value: unknown): number {
     : 0;
 }
 
-function extractProgress(value: unknown): number {
-  if (typeof value === "number") {
-    return Math.min(100, Math.max(0, value));
-  }
-
-  if (!value || typeof value !== "object") return 0;
-
-  const object = value as Record<string, unknown>;
-  const direct =
-    object.percentage ??
-    object.progressPercentage ??
-    object.progress;
-
-  if (typeof direct === "number") {
-    return Math.min(100, Math.max(0, direct));
-  }
-
-  if (direct && typeof direct === "object") {
-    return extractProgress(direct);
-  }
-
-  const completed = numeric(object.completedWeight);
-  const total = numeric(object.totalWeight);
-
-  return total > 0
-    ? Math.min(100, (completed / total) * 100)
-    : 0;
+async function getJSON<T>(path: string, _fallback: T): Promise<T> {
+  const response = await fetch(path, { cache: "no-store" });
+  if (response.status === 401) { window.location.assign("/login"); throw new Error("Your session has expired."); }
+  if (!response.ok) throw new Error(`Unable to load data (HTTP ${response.status}). Previously loaded data is preserved.`);
+  return await response.json() as T;
 }
-
-async function getJSON<T>(
-  path: string,
-  fallback: T
-): Promise<T> {
-  try {
-    const response = await fetch(path, {
-      cache: "no-store",
-    });
-    if (!response.ok) return fallback;
-    return (await response.json()) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 async function postJSON(
   path: string,
   payload?: unknown
@@ -411,92 +392,21 @@ export default function Home() {
   const [weight, setWeight] = useState("10");
   const [capture, setCapture] = useState("");
   const [captureType, setCaptureType] = useState("thought");
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [chatSending, setChatSending] = useState(false);
   const [aiState, setAIState] = useState<AIState>("standby");
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "assistant",
-      content:
-        "Professor Heisenberg reporting. Your goals, unfinished tasks, and decisions are what matter here. What are we working on?",
-    },
-  ]);
 
+  const requestVersion = useRef(0);
+  const [summary, setSummary] = useState({progress:0, pressure:0});
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
     setLoading(true);
     setError("");
 
     try {
-      const rawGoals = await getJSON<RecordData[]>(
-        "/api/goals",
-        []
-      );
-
-      const enriched = await Promise.all(
-        rawGoals.map(async (goal) => {
-          const id = encodeURIComponent(goal.id);
-          const [miniGoals, progress, accountability] =
-            await Promise.all([
-              getJSON<RecordData[]>(
-                `/api/goals/${id}/mini-goals`,
-                []
-              ),
-              getJSON<unknown>(
-                `/api/goals/${id}/progress`,
-                {}
-              ),
-              getJSON<RecordData>(
-                `/api/goals/${id}/accountability`,
-                { id: goal.id }
-              ),
-            ]);
-
-          const withTasks = await Promise.all(
-            miniGoals.map(async (mini) => ({
-              ...mini,
-              tasks: await getJSON<RecordData[]>(
-                `/api/goals/${id}/mini-goals/${encodeURIComponent(
-                  mini.id
-                )}/tasks`,
-                []
-              ),
-            }))
-          );
-
-          return {
-            ...goal,
-            miniGoals: withTasks,
-            progress: extractProgress(progress),
-            pressure: numeric(accountability.pressure),
-          };
-        })
-      );
-
-      setGoals(enriched);
-
-      const [
-        nextInbox,
-        nextIdeas,
-        nextResearch,
-        nextDecisions,
-        nextPatterns,
-        nextMemories,
-      ] = await Promise.all([
-        getJSON<RecordData[]>("/api/inbox", []),
-        getJSON<RecordData[]>("/api/ideas", []),
-        getJSON<RecordData[]>("/api/research", []),
-        getJSON<RecordData[]>("/api/decisions", []),
-        getJSON<RecordData[]>("/api/patterns", []),
-        getJSON<RecordData[]>("/api/memory", []),
-      ]);
-
-      setInbox(nextInbox);
-      setIdeas(nextIdeas);
-      setResearch(nextResearch);
-      setDecisions(nextDecisions);
-      setPatterns(nextPatterns);
-      setMemories(nextMemories);
+      const data = await getJSON<{goals:GoalData[];inbox:RecordData[];ideas:RecordData[];research:RecordData[];decisions:RecordData[];patterns:RecordData[];memories:RecordData[];overallProgress:number;overallPressure:number}>("/api/dashboard", {} as never);
+      if (version !== requestVersion.current) return;
+      setGoals(data.goals); setInbox(data.inbox); setIdeas(data.ideas); setResearch(data.research);
+      setDecisions(data.decisions); setPatterns(data.patterns); setMemories(data.memories);
+      setSummary({progress:data.overallProgress, pressure:data.overallPressure});
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -504,7 +414,7 @@ export default function Home() {
           : "Unable to load Heisenberg."
       );
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, []);
 
@@ -532,24 +442,13 @@ export default function Home() {
 
   const openTasks = allTasks.filter(
     (task) =>
-      !["completed", "done", "cancelled"].includes(
+      !["completed", "done", "cancelled", "skipped"].includes(
         String(task.status || "").toLowerCase()
       )
   );
 
-  const averageProgress = goals.length
-    ? goals.reduce(
-        (total, goal) => total + goal.progress,
-        0
-      ) / goals.length
-    : 0;
-
-  const averagePressure = goals.length
-    ? goals.reduce(
-        (total, goal) => total + goal.pressure,
-        0
-      ) / goals.length
-    : 0;
+  const averageProgress = summary.progress;
+  const averagePressure = summary.pressure;
 
   const currentTitle =
     NAV.find((item) => item.id === view)?.label ||
@@ -557,6 +456,7 @@ export default function Home() {
 
   function navigate(next: View) {
     setView(next);
+    void load();
     setSelectedGoal(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -685,15 +585,16 @@ export default function Home() {
 
   async function updateTask(
     id: string,
-    action: "start" | "complete"
+    action: "start" | "complete" | "reopen"
   ) {
     setBusy(true);
     setError("");
 
     try {
-      await postJSON(
-        `/api/tasks/${encodeURIComponent(id)}/${action}`
-      );
+      if (action === "reopen") {
+        const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({reopen:true})});
+        if (!response.ok) throw new Error((await response.json()).error || "Unable to reopen task.");
+      } else await postJSON(`/api/tasks/${encodeURIComponent(id)}/${action}`);
       await load();
     } catch (cause) {
       setError(
@@ -741,82 +642,6 @@ export default function Home() {
           ? cause.message
           : "Could not load report."
       );
-    }
-  }
-
-  async function sendMessage(event: FormEvent) {
-    event.preventDefault();
-    const text = chatInput.trim();
-    if (!text || chatSending) return;
-
-    const history = messages.map((message) => ({
-      role: message.role,
-      content: message.content,
-    }));
-
-    setMessages((current) => [
-      ...current,
-      { role: "user", content: text },
-    ]);
-    setChatInput("");
-    setChatSending(true);
-    setAIState("thinking");
-
-    try {
-      const response = await fetch("/api/ai/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: text,
-          history,
-          goalId: selectedGoal || undefined,
-        }),
-      });
-
-      if (!response.ok) {
-        setAIState(
-          response.status === 429
-            ? "quota"
-            : "unavailable"
-        );
-        throw new Error(
-          response.status === 429
-            ? "The AI provider's quota has been reached."
-            : `Professor is unavailable (HTTP ${response.status}).`
-        );
-      }
-
-      const data = (await response.json()) as {
-        message?: string;
-      };
-
-      setMessages((current) => [
-        ...current,
-        {
-          role: "assistant",
-          content:
-            data.message ||
-            "I received the request but no reply was returned.",
-        },
-      ]);
-
-      setAIState("online");
-      void load();
-    } catch (cause) {
-      setMessages((current) => [
-        ...current,
-        {
-          role: "assistant",
-          content:
-            cause instanceof Error
-              ? cause.message
-              : "The AI request failed.",
-        },
-      ]);
-    } finally {
-      setChatSending(false);
     }
   }
 
@@ -1178,6 +1003,8 @@ export default function Home() {
                   {activeGoal.priority || "ACTIVE"} GOAL
                 </span>
                 <h2>{activeGoal.name}</h2>
+                <GoalControls id={activeGoal.id} status={activeGoal.status} />
+                <RecordEditor path={`/api/goals/${encodeURIComponent(activeGoal.id)}`} name={activeGoal.name || ""} description={activeGoal.description} deadline={activeGoal.targetDate} onChanged={load} />
                 <p>
                   {activeGoal.description ||
                     activeGoal.why ||
@@ -1225,6 +1052,7 @@ export default function Home() {
                         )}
                       </span>
                       <h3>{mini.name}</h3>
+                      <RecordEditor path={`/api/goals/${encodeURIComponent(activeGoal.id)}/mini-goals/${encodeURIComponent(mini.id)}`} name={mini.name || ""} description={mini.description} deadline={mini.targetDate} onChanged={load} />
                     </div>
                     <button
                       className="button outline"
@@ -1261,13 +1089,16 @@ export default function Home() {
                                     "NOT STARTED"}
                               </small>
                               <strong>{task.name}</strong>
+                              <RecordEditor path={`/api/tasks/${encodeURIComponent(task.id)}`} name={task.name || ""} description={task.description} deadline={task.deadline} weight={numeric(task.weight)} onChanged={load} />
+                              <TaskEvidence taskId={task.id} />
+                              {(done || ["cancelled","skipped"].includes(status)) && <button className="button outline small" disabled={busy} onClick={() => void updateTask(task.id, "reopen")}>Reopen task</button>}
                               <span>
                                 Weight:{" "}
                                 {numeric(task.weight)} ·{" "}
                                 {displayDate(task.deadline)}
                               </span>
                             </div>
-                            {!done && (
+                            {!done && !["cancelled","skipped"].includes(status) && (
                               <div className="task-actions">
                                 {status !== "in_progress" &&
                                   status !== "started" && (
@@ -1372,6 +1203,7 @@ export default function Home() {
 
         {view === "ideas" && (
           <>
+            <IdeaCapture onChanged={load} />
             <Heading
               eyebrow="THE POSSIBILITY VAULT"
               title="Ideas without pressure."
@@ -1384,6 +1216,7 @@ export default function Home() {
                     {idea.status || "IDEA"}
                   </span>
                   <h3>{idea.name || idea.title}</h3>
+                  <IdeaControls idea={{id:idea.id,status:idea.status || "new",createdAt:idea.createdAt || "",updatedAt:typeof idea.updatedAt === "string" ? idea.updatedAt : undefined,convertedGoalId:typeof idea.convertedGoalId === "string" ? idea.convertedGoalId : undefined}} onChanged={load} />
                   <p>{idea.description}</p>
                   <small>
                     {displayDate(idea.createdAt)}
@@ -1442,6 +1275,7 @@ export default function Home() {
                     </button>
                   </div>
                   <p>{project.description}</p>
+                  <ResearchActions id={project.id} title={project.title || project.name || "Research"} objective={project.description} onChanged={load} />
                   <small>
                     Started{" "}
                     {displayDate(project.createdAt)}
@@ -1459,6 +1293,9 @@ export default function Home() {
                       )}
                       {report && (
                         <>
+                          <h4>{report.saved ? "Saved research report" : "Current evidence digest"}</h4>
+                          <p>{String(report.executiveSummary || "")}</p>
+                          <p><strong>Objective:</strong> {String(report.objective || "")}</p>
                           <h4>Research findings</h4>
                           {Array.isArray(report.findings) &&
                           report.findings.length ? (
@@ -1474,6 +1311,7 @@ export default function Home() {
                                     `Finding ${index + 1}`}
                                 </strong>
                                 <p>{finding.content}</p>
+                                <small>{String(finding.evidenceType || "uncertain")} · confidence {typeof finding.confidence === "number" ? finding.confidence : "unrecorded"}</small>
                               </div>
                             ))
                           ) : (
@@ -1500,7 +1338,7 @@ export default function Home() {
                                   "string" && (
                                   <p>
                                     <a
-                                      href={source.url}
+                                      href={/^https?:\/\//i.test(source.url) ? source.url : undefined}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                     >
@@ -1516,6 +1354,10 @@ export default function Home() {
                             </p>
                           )}
 
+                          <h4>Limitations & open questions</h4>
+                          <p>{String(report.limitations || "")}</p>
+                          <p>{String(report.openQuestions || "")}</p>
+                          <p><strong>Next actions:</strong> {String(report.nextActions || "")}</p>
                           <h4>Conclusion</h4>
                           <p>
                             {typeof report.project ===
@@ -1566,6 +1408,7 @@ export default function Home() {
                     {decision.status || "DECISION"}
                   </span>
                   <h3>{decision.title}</h3>
+                  <KnowledgeControls id={decision.id} kind="decision" title={decision.title || "Decision"} content={typeof decision.actualOutcome === "string" ? decision.actualOutcome : ""} onChanged={load} />
                   <p>{decision.description}</p>
                   {decision.selectedOption && (
                     <p>
@@ -1596,7 +1439,7 @@ export default function Home() {
               {patterns.map((pattern) => (
                 <Panel key={pattern.id} className="record">
                   <span className="eyebrow">
-                    {pattern.status || "PATTERN"}
+                    {String(pattern.evidenceLevel || "unknown").toUpperCase()} · {pattern.status || "PATTERN"}
                   </span>
                   <h3>
                     {pattern.title || pattern.name}
@@ -1629,6 +1472,7 @@ export default function Home() {
                   <h3>
                     {memory.title || memory.name}
                   </h3>
+                  <KnowledgeControls id={memory.id} kind="memory" title={memory.title || "Memory"} content={memory.content} onChanged={load} />
                   <p>
                     {memory.content ||
                       memory.description}
@@ -1642,51 +1486,11 @@ export default function Home() {
           </>
         )}
 
-        {view === "reports" && (
-          <>
-            <Heading
-              eyebrow="PERFORMANCE INTELLIGENCE"
-              title="The evidence of progress."
-            />
-            <div className="metric-grid">
-              <Panel className="metric-card">
-                <span className="eyebrow">GOALS</span>
-                <strong>{goals.length}</strong>
-              </Panel>
-              <Panel className="metric-card">
-                <span className="eyebrow">
-                  TASKS COMPLETED
-                </span>
-                <strong>
-                  {allTasks.length - openTasks.length}
-                </strong>
-              </Panel>
-              <Panel className="metric-card">
-                <span className="eyebrow">OPEN TASKS</span>
-                <strong>{openTasks.length}</strong>
-              </Panel>
-              <Panel className="metric-card">
-                <span className="eyebrow">
-                  AVERAGE PROGRESS
-                </span>
-                <strong>
-                  {Math.round(averageProgress)}%
-                </strong>
-              </Panel>
-            </div>
-            <Panel>
-              <h3>Live performance overview</h3>
-              <p className="muted">
-                These figures are calculated from the
-                currently loaded goals and tasks. They
-                are not a historical monthly report.
-              </p>
-            </Panel>
-          </>
-        )}
+        {(view === "reports" || view === "reality" || view === "notifications" || view === "tasks" || view === "activity") && <IntelligenceWorkspace view={view} />}
 
         {view === "settings" && (
           <>
+            <PreferencesPanel />
             <Heading
               eyebrow="SYSTEM CONTROL"
               title="Heisenberg settings."
@@ -1715,118 +1519,7 @@ export default function Home() {
         )}
       </main>
 
-      <div className="professor-dock">
-        {chatOpen && (
-          <section className="professor-panel">
-            <div className="professor-header">
-              <div className="professor-identity">
-                <Atom state={aiState} />
-                <div>
-                  <strong>
-                    Professor Heisenberg
-                  </strong>
-                  <small>
-                    {aiState === "thinking"
-                      ? "Processing your request..."
-                      : aiState === "online"
-                        ? "AI connected"
-                        : aiState === "quota"
-                          ? "AI quota reached"
-                          : aiState === "unavailable"
-                            ? "AI unavailable"
-                            : "Ready for your command"}
-                  </small>
-                </div>
-              </div>
-              <button
-                className="icon-button light"
-                onClick={() => setChatOpen(false)}
-                aria-label="Close chat"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="chat-context">
-              <span>
-                {goals.length} goals
-              </span>
-              <span>
-                {openTasks.length} open tasks
-              </span>
-              <span>
-                {Math.round(averageProgress)}% progress
-              </span>
-            </div>
-
-            <div className="chat-messages">
-              {messages.map((message, index) => (
-                <div
-                  key={index}
-                  className={`chat-bubble ${message.role}`}
-                >
-                  <span className="chat-role">
-                    {message.role === "assistant"
-                      ? "PROFESSOR"
-                      : "YOU"}
-                  </span>
-                  <p>{message.content}</p>
-                </div>
-              ))}
-              {chatSending && (
-                <div className="chat-bubble assistant">
-                  <span className="chat-role">
-                    PROFESSOR
-                  </span>
-                  <p className="thinking-text">
-                    Analyzing...
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <form
-              className="chat-form"
-              onSubmit={sendMessage}
-            >
-              <input
-                value={chatInput}
-                onChange={(event) =>
-                  setChatInput(event.target.value)
-                }
-                placeholder="Ask the Professor..."
-                disabled={chatSending}
-                aria-label="Message Professor Heisenberg"
-              />
-              <button
-                type="submit"
-                disabled={
-                  chatSending || !chatInput.trim()
-                }
-              >
-                ↑
-              </button>
-            </form>
-          </section>
-        )}
-
-        <button
-          className="professor-launcher"
-          onClick={() =>
-            setChatOpen((current) => !current)
-          }
-        >
-          <Atom state={aiState} />
-          <span>
-            <small>YOUR AI PARTNER</small>
-            <strong>
-              {chatOpen
-                ? "Close Professor"
-                : "Ask the Professor"}
-            </strong>
-          </span>
-        </button>
-      </div>
+      <ProfessorWorkspace icon={<Atom state={aiState} />} goalId={selectedGoal || undefined} onChanged={load} onState={setAIState} />
 
       {modal && (
         <Composer

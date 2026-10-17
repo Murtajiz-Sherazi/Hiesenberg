@@ -22,6 +22,7 @@ export async function GET(
       );
 
     if (key) {
+      if (!key.startsWith("ui.")) return NextResponse.json({error:"Private settings are not accessible through this endpoint."},{status:403});
       const setting =
         await service.getSetting(key);
 
@@ -44,7 +45,7 @@ export async function GET(
       await service.listSettings();
 
     return NextResponse.json(
-      settings
+      settings.filter(setting => setting.key.startsWith("ui."))
     );
   } catch (error) {
     console.error(
@@ -68,6 +69,8 @@ export async function PUT(
   try {
     const body =
       await request.json();
+    if (!body || typeof body.key !== "string" || !body.key.startsWith("ui.")) return NextResponse.json({error:"Only UI preferences can be changed here."},{status:403});
+    if (typeof body.value !== "string" || body.value.length > (body.key === "ui.professor.name" ? 60 : 4000)) return NextResponse.json({error:"Preference value is too long or invalid."},{status:400});
 
     if (
       typeof body.key !== "string" ||

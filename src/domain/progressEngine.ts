@@ -48,10 +48,10 @@ export interface GoalProgressSummary {
 
 function safeWeight(weight: number): number {
   if (!Number.isFinite(weight)) {
-    return 0;
+    return 1;
   }
 
-  return Math.max(0, weight);
+  return weight > 0 ? weight : 1;
 }
 
 function isRemovedFromRequiredWork(

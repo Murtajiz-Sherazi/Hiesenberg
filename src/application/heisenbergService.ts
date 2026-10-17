@@ -1,3 +1,4 @@
+import { invalidServiceInput } from "../domain/inputValidation";
 import type {
 
 
@@ -232,7 +233,37 @@ export class HeisenbergService {
 
 
 
-  ) {}
+  ) {
+      return new Proxy(this, {
+        get(target, key, receiver) {
+          const value = Reflect.get(target, key, receiver);
+          return typeof value === "function"
+            ? (...args: unknown[]) => {
+              const invalid = invalidServiceInput(String(key), args);
+              if (invalid) throw new ValidationError(invalid);
+              const execute = async () => {
+                const before = key === "completeTask" ? await repository.getTask(String(args[0])) : undefined;
+                const result = await value.apply(target, args);
+                const eventTypes: Record<string, AuditEvent["type"]> = {
+                  createGoal:"goal_created", updateGoal:"goal_updated", completeGoal:"goal_completed", reopenGoal:"goal_reopened",
+                  createTask:"task_created", startTask:"task_started", completeTask:"task_completed", skipTask:"task_skipped",
+                  cancelTask:"task_cancelled", blockTask:"task_blocked", addProof:"proof_added", createMemory:"memory_changed",
+                  createPattern:"pattern_detected", createDecision:"decision_created", completeResearchProject:"research_updated",
+                  createApproval:"approval_requested", changeTaskStatus:"other",
+                };
+                const eventType = eventTypes[String(key)];
+                if (eventType && !(key === "completeTask" && before?.status === "completed")) {
+                  await repository.createAuditEvent({id:target.id(),type:eventType,actor:"application",objectId:result?.id,result:"confirmed",
+                    metadata:{method:String(key)},createdAt:target.now()});
+                }
+                return result;
+              };
+              return repository.runTransaction ? repository.runTransaction(execute) : execute();
+            }
+            : value;
+        },
+      });
+  }
 
 
 
@@ -3549,6 +3580,7 @@ export class HeisenbergService {
 
 
       await this.getTask(taskId);
+    if (task.status === "completed") return task;
 
 
 
@@ -3969,6 +4001,7 @@ export class HeisenbergService {
 
 
           status: "not_started",
+          completedAt: undefined, startedAt: undefined, skippedAt: undefined, cancelledAt: undefined,
 
 
 
@@ -7712,6 +7745,7 @@ async listGoalMemories(
 
 
       status: "pending",
+      expiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
 
 
 

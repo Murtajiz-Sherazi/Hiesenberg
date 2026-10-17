@@ -4,12 +4,13 @@
   "description": "Its a secret",
   "main": "index.js",
   "scripts": {
-  "dev": "next dev",
-  "build": "next build",
-  "start": "next start",
-  "typecheck": "tsc --noEmit"
-}
-  ,"repository": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/*.test.cjs"
+  },
+  "repository": {
     "type": "git",
     "url": "git+https://github.com/Murtajiz-Sherazi/Hiesenberg.git"
   },
@@ -21,13 +22,14 @@
   },
   "homepage": "https://github.com/Murtajiz-Sherazi/Hiesenberg#readme",
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "next": "^16.3.5",
+    "next": "16.3.8",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   }

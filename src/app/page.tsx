@@ -24,6 +24,7 @@ type View =
 
 type RecordData = {
   id: string;
+  type?: string;
   name?: string;
   title?: string;
   description?: string;

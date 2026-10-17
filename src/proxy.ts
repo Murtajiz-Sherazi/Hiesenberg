@@ -1,6 +1,20 @@
-import {NextRequest,NextResponse} from "next/server";
-const COOKIE="heisenberg_session";
-function bytesToHex(bytes:Uint8Array){return Array.from(bytes).map(b=>b.toString(16).padStart(2,"0")).join("");}
-async function valid(token:string|undefined){if(!token)return false;const parts=token.split(".");if(parts.length!==3||parts[0]!=="owner"||!/^\d+$/.test(parts[1])||Number(parts[1])<Date.now()/1000)return false;const secret=process.env.HEISENBERG_SESSION_SECRET;if(!secret||secret.length<32)return false;const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const signature=new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(`${parts[0]}.${parts[1]}`)));return bytesToHex(signature)===parts[2];}
-export async function proxy(request:NextRequest){const p=request.nextUrl.pathname;if(p.startsWith("/_next/")||p==="/favicon.ico"||p==="/login"||p==="/api/auth/login")return NextResponse.next();if(await valid(request.cookies.get(COOKIE)?.value))return NextResponse.next();if(p.startsWith("/api/"))return NextResponse.json({error:"Unauthorized"},{status:401});return NextResponse.redirect(new URL("/login",request.url));}
-export const config={matcher:["/((?!_next/static|_next/image|favicon.ico).*)"]};
+import { NextRequest, NextResponse } from "next/server";
+import { COOKIE_NAME, validSession } from "@/lib/session";
+
+export function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (path === "/login" || path === "/api/auth/login") return NextResponse.next();
+  let authenticated = false;
+  try { authenticated = validSession(request.cookies.get(COOKIE_NAME)?.value); } catch { /* Fail closed on configuration errors. */ }
+  if (authenticated) {
+    const response = NextResponse.next();
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+  if (path === "/api" || path.startsWith("/api/")) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.redirect(new URL("/login", request.url));
+}
+
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

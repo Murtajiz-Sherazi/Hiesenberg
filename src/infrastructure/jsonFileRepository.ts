@@ -1,0 +1,1533 @@
+
+import type {
+  Activity,
+  AIMemory,
+  ApprovalRequest,
+  AuditEvent,
+  Commitment,
+  Decision,
+  Experiment,
+  Goal,
+  GoalHealthSnapshot,
+  Idea,
+  InboxItem,
+  Intervention,
+  MiniGoal,
+  Notification,
+  Override,
+  Pattern,
+  Proof,
+  RecoveryRecord,
+  ResearchFinding,
+  ResearchProject,
+  ResearchSource,
+  SecurityEvent,
+  SystemSetting,
+  Task,
+} from "../domain/entities";
+
+import type { HeisenbergRepository } from "../domain/repository";
+
+interface Database {
+  goals: Goal[];
+  miniGoals: MiniGoal[];
+  tasks: Task[];
+
+  proofs: Proof[];
+  activities: Activity[];
+  commitments: Commitment[];
+
+  ideas: Idea[];
+  inboxItems: InboxItem[];
+
+  researchProjects: ResearchProject[];
+  researchFindings: ResearchFinding[];
+  researchSources: ResearchSource[];
+
+  decisions: Decision[];
+
+  memories: AIMemory[];
+  patterns: Pattern[];
+  experiments: Experiment[];
+
+  approvals: ApprovalRequest[];
+  overrides: Override[];
+
+  notifications: Notification[];
+  interventions: Intervention[];
+
+  goalHealthSnapshots: GoalHealthSnapshot[];
+
+  securityEvents: SecurityEvent[];
+  auditEvents: AuditEvent[];
+
+  recoveryRecords: RecoveryRecord[];
+
+  settings: SystemSetting[];
+}
+
+function createEmptyDatabase(): Database {
+  return {
+    goals: [],
+    miniGoals: [],
+    tasks: [],
+
+    proofs: [],
+    activities: [],
+    commitments: [],
+
+    ideas: [],
+    inboxItems: [],
+
+    researchProjects: [],
+    researchFindings: [],
+    researchSources: [],
+
+    decisions: [],
+
+    memories: [],
+    patterns: [],
+    experiments: [],
+
+    approvals: [],
+    overrides: [],
+
+    notifications: [],
+    interventions: [],
+
+    goalHealthSnapshots: [],
+
+    securityEvents: [],
+    auditEvents: [],
+
+    recoveryRecords: [],
+
+    settings: [],
+  };
+}
+
+function normalizeDatabase(
+  input: Partial<Database>
+): Database {
+  const empty = createEmptyDatabase();
+
+  return {
+    goals: Array.isArray(input.goals)
+      ? input.goals
+      : empty.goals,
+
+    miniGoals: Array.isArray(input.miniGoals)
+      ? input.miniGoals
+      : empty.miniGoals,
+
+    tasks: Array.isArray(input.tasks)
+      ? input.tasks
+      : empty.tasks,
+
+    proofs: Array.isArray(input.proofs)
+      ? input.proofs
+      : empty.proofs,
+
+    activities: Array.isArray(input.activities)
+      ? input.activities
+      : empty.activities,
+
+    commitments: Array.isArray(input.commitments)
+      ? input.commitments
+      : empty.commitments,
+
+    ideas: Array.isArray(input.ideas)
+      ? input.ideas
+      : empty.ideas,
+
+    inboxItems: Array.isArray(input.inboxItems)
+      ? input.inboxItems
+      : empty.inboxItems,
+
+    researchProjects: Array.isArray(
+      input.researchProjects
+    )
+      ? input.researchProjects
+      : empty.researchProjects,
+
+    researchFindings: Array.isArray(
+      input.researchFindings
+    )
+      ? input.researchFindings
+      : empty.researchFindings,
+
+    researchSources: Array.isArray(
+      input.researchSources
+    )
+      ? input.researchSources
+      : empty.researchSources,
+
+    decisions: Array.isArray(input.decisions)
+      ? input.decisions
+      : empty.decisions,
+
+    memories: Array.isArray(input.memories)
+      ? input.memories
+      : empty.memories,
+
+    patterns: Array.isArray(input.patterns)
+      ? input.patterns
+      : empty.patterns,
+
+    experiments: Array.isArray(input.experiments)
+      ? input.experiments
+      : empty.experiments,
+
+    approvals: Array.isArray(input.approvals)
+      ? input.approvals
+      : empty.approvals,
+
+    overrides: Array.isArray(input.overrides)
+      ? input.overrides
+      : empty.overrides,
+
+    notifications: Array.isArray(
+      input.notifications
+    )
+      ? input.notifications
+      : empty.notifications,
+
+    interventions: Array.isArray(
+      input.interventions
+    )
+      ? input.interventions
+      : empty.interventions,
+
+    goalHealthSnapshots: Array.isArray(
+      input.goalHealthSnapshots
+    )
+      ? input.goalHealthSnapshots
+      : empty.goalHealthSnapshots,
+
+    securityEvents: Array.isArray(
+      input.securityEvents
+    )
+      ? input.securityEvents
+      : empty.securityEvents,
+
+    auditEvents: Array.isArray(input.auditEvents)
+      ? input.auditEvents
+      : empty.auditEvents,
+
+    recoveryRecords: Array.isArray(
+      input.recoveryRecords
+    )
+      ? input.recoveryRecords
+      : empty.recoveryRecords,
+
+    settings: Array.isArray(input.settings)
+      ? input.settings
+      : empty.settings,
+  };
+}
+
+export class JsonFileRepository
+  implements HeisenbergRepository
+{
+  constructor(_filePath?: string) {}
+
+  private async readDatabase(): Promise<Database> {
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("Cloud storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+    const response = await fetch(`${url}/rest/v1/heisenberg_state?account_id=eq.owner&select=revision,data`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`Cloud read failed (${response.status})`);
+    const rows = (await response.json()) as Array<{revision:number; data:Partial<Database>}>;
+    if (!rows.length) throw new Error("Cloud database is not initialized. Apply supabase/schema.sql.");
+    const result = normalizeDatabase(rows[0].data);
+    Object.defineProperty(result, "__revision", {value: rows[0].revision, enumerable:false});
+    return result;
+  }
+
+  private async writeDatabase(database: Database): Promise<void> {
+    const url = process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("Cloud storage is not configured.");
+    const revision = (database as Database & {__revision?:number}).__revision;
+    if (typeof revision !== "number") throw new Error("Database revision missing. Refusing unsafe write.");
+    const response = await fetch(`${url}/rest/v1/rpc/heisenberg_compare_and_swap`, {
+      method: "POST",
+      headers: {apikey:key, Authorization:`Bearer ${key}`, "Content-Type":"application/json"},
+      body: JSON.stringify({expected_revision:revision, new_data:database}), cache:"no-store"
+    });
+    if (!response.ok) throw new Error(`Cloud write failed (${response.status})`);
+    const updated = (await response.json()) as boolean;
+    if (!updated) throw new Error("Concurrent update detected. No data was overwritten; retry the action.");
+  }
+
+  private replaceById<T extends { id: string }>(
+    collection: T[],
+    value: T,
+    label: string
+  ): void {
+    const index = collection.findIndex(
+      (item) => item.id === value.id
+    );
+
+    if (index === -1) {
+      throw new Error(
+        `${label} "${value.id}" was not found.`
+      );
+    }
+
+    collection[index] = value;
+  }
+
+  // ─────────────────────────────────────────────
+  // Goals
+  // ─────────────────────────────────────────────
+
+  async createGoal(goal: Goal): Promise<Goal> {
+    const database = await this.readDatabase();
+
+    database.goals.push(goal);
+
+    await this.writeDatabase(database);
+
+    return goal;
+  }
+
+  async getGoal(
+    id: string
+  ): Promise<Goal | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.goals.find(
+        (goal) => goal.id === id
+      ) ?? null
+    );
+  }
+
+  async listGoals(): Promise<Goal[]> {
+    const database = await this.readDatabase();
+
+    return [...database.goals];
+  }
+
+  async updateGoal(goal: Goal): Promise<Goal> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.goals,
+      goal,
+      "Goal"
+    );
+
+    await this.writeDatabase(database);
+
+    return goal;
+  }
+
+  // ─────────────────────────────────────────────
+  // Mini-goals
+  // ─────────────────────────────────────────────
+
+  async createMiniGoal(
+    miniGoal: MiniGoal
+  ): Promise<MiniGoal> {
+    const database = await this.readDatabase();
+
+    database.miniGoals.push(miniGoal);
+
+    await this.writeDatabase(database);
+
+    return miniGoal;
+  }
+
+  async getMiniGoal(
+    id: string
+  ): Promise<MiniGoal | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.miniGoals.find(
+        (miniGoal) => miniGoal.id === id
+      ) ?? null
+    );
+  }
+
+  async listMiniGoalsByGoal(
+    goalId: string
+  ): Promise<MiniGoal[]> {
+    const database = await this.readDatabase();
+
+    return database.miniGoals.filter(
+      (miniGoal) =>
+        miniGoal.goalId === goalId
+    );
+  }
+
+  async updateMiniGoal(
+    miniGoal: MiniGoal
+  ): Promise<MiniGoal> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.miniGoals,
+      miniGoal,
+      "Mini-goal"
+    );
+
+    await this.writeDatabase(database);
+
+    return miniGoal;
+  }
+
+  // ─────────────────────────────────────────────
+  // Tasks
+  // ─────────────────────────────────────────────
+
+  async createTask(task: Task): Promise<Task> {
+    const database = await this.readDatabase();
+
+    database.tasks.push(task);
+
+    await this.writeDatabase(database);
+
+    return task;
+  }
+
+  async getTask(
+    id: string
+  ): Promise<Task | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.tasks.find(
+        (task) => task.id === id
+      ) ?? null
+    );
+  }
+
+  async updateTask(task: Task): Promise<Task> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.tasks,
+      task,
+      "Task"
+    );
+
+    await this.writeDatabase(database);
+
+    return task;
+  }
+
+  async listTasksByMiniGoal(
+    miniGoalId: string
+  ): Promise<Task[]> {
+    const database = await this.readDatabase();
+
+    return database.tasks.filter(
+      (task) =>
+        task.miniGoalId === miniGoalId
+    );
+  }
+
+  async listTasksByGoal(
+    goalId: string
+  ): Promise<Task[]> {
+    const database = await this.readDatabase();
+
+    const miniGoalIds = new Set(
+      database.miniGoals
+        .filter(
+          (miniGoal) =>
+            miniGoal.goalId === goalId
+        )
+        .map((miniGoal) => miniGoal.id)
+    );
+
+    return database.tasks.filter((task) =>
+      miniGoalIds.has(task.miniGoalId)
+    );
+  }
+
+  // ─────────────────────────────────────────────
+  // Proof
+  // ─────────────────────────────────────────────
+
+  async createProof(
+    proof: Proof
+  ): Promise<Proof> {
+    const database = await this.readDatabase();
+
+    database.proofs.push(proof);
+
+    await this.writeDatabase(database);
+
+    return proof;
+  }
+
+  async getProof(
+    id: string
+  ): Promise<Proof | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.proofs.find(
+        (proof) => proof.id === id
+      ) ?? null
+    );
+  }
+
+  async listProofByTask(
+    taskId: string
+  ): Promise<Proof[]> {
+    const database = await this.readDatabase();
+
+    return database.proofs.filter(
+      (proof) => proof.taskId === taskId
+    );
+  }
+
+  async updateProof(
+    proof: Proof
+  ): Promise<Proof> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.proofs,
+      proof,
+      "Proof"
+    );
+
+    await this.writeDatabase(database);
+
+    return proof;
+  }
+
+  async deleteProof(id: string): Promise<void> {
+    const database = await this.readDatabase();
+
+    database.proofs =
+      database.proofs.filter(
+        (proof) => proof.id !== id
+      );
+
+    await this.writeDatabase(database);
+  }
+
+  // ─────────────────────────────────────────────
+  // Activities
+  // ─────────────────────────────────────────────
+
+  async createActivity(
+    activity: Activity
+  ): Promise<Activity> {
+    const database = await this.readDatabase();
+
+    database.activities.push(activity);
+
+    await this.writeDatabase(database);
+
+    return activity;
+  }
+
+  async getActivity(
+    id: string
+  ): Promise<Activity | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.activities.find(
+        (activity) => activity.id === id
+      ) ?? null
+    );
+  }
+
+  async listActivitiesByGoal(
+    goalId: string
+  ): Promise<Activity[]> {
+    const database = await this.readDatabase();
+
+    return database.activities.filter(
+      (activity) =>
+        activity.goalId === goalId
+    );
+  }
+
+  async listActivitiesByTask(
+    taskId: string
+  ): Promise<Activity[]> {
+    const database = await this.readDatabase();
+
+    return database.activities.filter(
+      (activity) =>
+        activity.taskId === taskId
+    );
+  }
+
+  async updateActivity(
+    activity: Activity
+  ): Promise<Activity> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.activities,
+      activity,
+      "Activity"
+    );
+
+    await this.writeDatabase(database);
+
+    return activity;
+  }
+
+  // ─────────────────────────────────────────────
+  // Commitments
+  // ─────────────────────────────────────────────
+
+  async createCommitment(
+    commitment: Commitment
+  ): Promise<Commitment> {
+    const database = await this.readDatabase();
+
+    database.commitments.push(commitment);
+
+    await this.writeDatabase(database);
+
+    return commitment;
+  }
+
+  async getCommitment(
+    id: string
+  ): Promise<Commitment | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.commitments.find(
+        (commitment) =>
+          commitment.id === id
+      ) ?? null
+    );
+  }
+
+  async listCommitmentsByGoal(
+    goalId: string
+  ): Promise<Commitment[]> {
+    const database = await this.readDatabase();
+
+    return database.commitments.filter(
+      (commitment) =>
+        commitment.goalId === goalId
+    );
+  }
+
+  async listCommitmentsByTask(
+    taskId: string
+  ): Promise<Commitment[]> {
+    const database = await this.readDatabase();
+
+    return database.commitments.filter(
+      (commitment) =>
+        commitment.taskId === taskId
+    );
+  }
+
+  async updateCommitment(
+    commitment: Commitment
+  ): Promise<Commitment> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.commitments,
+      commitment,
+      "Commitment"
+    );
+
+    await this.writeDatabase(database);
+
+    return commitment;
+  }
+
+  // ─────────────────────────────────────────────
+  // Ideas
+  // ─────────────────────────────────────────────
+
+  async createIdea(idea: Idea): Promise<Idea> {
+    const database = await this.readDatabase();
+
+    database.ideas.push(idea);
+
+    await this.writeDatabase(database);
+
+    return idea;
+  }
+
+  async getIdea(
+    id: string
+  ): Promise<Idea | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.ideas.find(
+        (idea) => idea.id === id
+      ) ?? null
+    );
+  }
+
+  async listIdeas(): Promise<Idea[]> {
+    const database = await this.readDatabase();
+
+    return [...database.ideas];
+  }
+
+  async updateIdea(idea: Idea): Promise<Idea> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.ideas,
+      idea,
+      "Idea"
+    );
+
+    await this.writeDatabase(database);
+
+    return idea;
+  }
+
+  // ─────────────────────────────────────────────
+  // Inbox
+  // ─────────────────────────────────────────────
+
+  async createInboxItem(
+    item: InboxItem
+  ): Promise<InboxItem> {
+    const database = await this.readDatabase();
+
+    database.inboxItems.push(item);
+
+    await this.writeDatabase(database);
+
+    return item;
+  }
+
+  async getInboxItem(
+    id: string
+  ): Promise<InboxItem | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.inboxItems.find(
+        (item) => item.id === id
+      ) ?? null
+    );
+  }
+
+  async listInboxItems(): Promise<InboxItem[]> {
+    const database = await this.readDatabase();
+
+    return [...database.inboxItems];
+  }
+
+  async updateInboxItem(
+    item: InboxItem
+  ): Promise<InboxItem> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.inboxItems,
+      item,
+      "Inbox item"
+    );
+
+    await this.writeDatabase(database);
+
+    return item;
+  }
+
+  // ─────────────────────────────────────────────
+  // Research projects
+  // ─────────────────────────────────────────────
+
+  async createResearchProject(
+    research: ResearchProject
+  ): Promise<ResearchProject> {
+    const database = await this.readDatabase();
+
+    database.researchProjects.push(
+      research
+    );
+
+    await this.writeDatabase(database);
+
+    return research;
+  }
+
+  async getResearchProject(
+    id: string
+  ): Promise<ResearchProject | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.researchProjects.find(
+        (research) => research.id === id
+      ) ?? null
+    );
+  }
+
+  async listResearchProjects(): Promise<
+    ResearchProject[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.researchProjects];
+  }
+
+  async listResearchProjectsByGoal(
+    goalId: string
+  ): Promise<ResearchProject[]> {
+    const database = await this.readDatabase();
+
+    return database.researchProjects.filter(
+      (research) =>
+        research.goalId === goalId
+    );
+  }
+
+  async updateResearchProject(
+    research: ResearchProject
+  ): Promise<ResearchProject> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.researchProjects,
+      research,
+      "Research project"
+    );
+
+    await this.writeDatabase(database);
+
+    return research;
+  }
+
+  // ─────────────────────────────────────────────
+  // Research findings
+  // ─────────────────────────────────────────────
+
+  async createResearchFinding(
+    finding: ResearchFinding
+  ): Promise<ResearchFinding> {
+    const database = await this.readDatabase();
+
+    database.researchFindings.push(
+      finding
+    );
+
+    await this.writeDatabase(database);
+
+    return finding;
+  }
+
+  async getResearchFinding(
+    id: string
+  ): Promise<ResearchFinding | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.researchFindings.find(
+        (finding) => finding.id === id
+      ) ?? null
+    );
+  }
+
+  async listResearchFindings(
+    researchId: string
+  ): Promise<ResearchFinding[]> {
+    const database = await this.readDatabase();
+
+    return database.researchFindings.filter(
+      (finding) =>
+        finding.researchId === researchId
+    );
+  }
+
+  async updateResearchFinding(
+    finding: ResearchFinding
+  ): Promise<ResearchFinding> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.researchFindings,
+      finding,
+      "Research finding"
+    );
+
+    await this.writeDatabase(database);
+
+    return finding;
+  }
+
+  // ─────────────────────────────────────────────
+  // Research sources
+  // ─────────────────────────────────────────────
+
+  async createResearchSource(
+    source: ResearchSource
+  ): Promise<ResearchSource> {
+    const database = await this.readDatabase();
+
+    database.researchSources.push(source);
+
+    await this.writeDatabase(database);
+
+    return source;
+  }
+
+  async getResearchSource(
+    id: string
+  ): Promise<ResearchSource | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.researchSources.find(
+        (source) => source.id === id
+      ) ?? null
+    );
+  }
+
+  async listResearchSources(
+    researchId: string
+  ): Promise<ResearchSource[]> {
+    const database = await this.readDatabase();
+
+    return database.researchSources.filter(
+      (source) =>
+        source.researchId === researchId
+    );
+  }
+
+  async updateResearchSource(
+    source: ResearchSource
+  ): Promise<ResearchSource> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.researchSources,
+      source,
+      "Research source"
+    );
+
+    await this.writeDatabase(database);
+
+    return source;
+  }
+
+  // ─────────────────────────────────────────────
+  // Decisions
+  // ─────────────────────────────────────────────
+
+  async createDecision(
+    decision: Decision
+  ): Promise<Decision> {
+    const database = await this.readDatabase();
+
+    database.decisions.push(decision);
+
+    await this.writeDatabase(database);
+
+    return decision;
+  }
+
+  async getDecision(
+    id: string
+  ): Promise<Decision | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.decisions.find(
+        (decision) => decision.id === id
+      ) ?? null
+    );
+  }
+
+  async listDecisions(): Promise<Decision[]> {
+    const database = await this.readDatabase();
+
+    return [...database.decisions];
+  }
+
+  async updateDecision(
+    decision: Decision
+  ): Promise<Decision> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.decisions,
+      decision,
+      "Decision"
+    );
+
+    await this.writeDatabase(database);
+
+    return decision;
+  }
+
+  // ─────────────────────────────────────────────
+  // AI Memory
+  // ─────────────────────────────────────────────
+
+  async createMemory(
+    memory: AIMemory
+  ): Promise<AIMemory> {
+    const database = await this.readDatabase();
+
+    database.memories.push(memory);
+
+    await this.writeDatabase(database);
+
+    return memory;
+  }
+
+  async getMemory(
+    id: string
+  ): Promise<AIMemory | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.memories.find(
+        (memory) => memory.id === id
+      ) ?? null
+    );
+  }
+
+  async listMemories(): Promise<AIMemory[]> {
+    const database = await this.readDatabase();
+
+    return [...database.memories];
+  }
+
+  async listMemoriesByGoal(
+    goalId: string
+  ): Promise<AIMemory[]> {
+    const database = await this.readDatabase();
+
+    return database.memories.filter(
+      (memory) =>
+        memory.scope === "goal" &&
+        memory.goalId === goalId
+    );
+  }
+
+  async updateMemory(
+    memory: AIMemory
+  ): Promise<AIMemory> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.memories,
+      memory,
+      "AI memory"
+    );
+
+    await this.writeDatabase(database);
+
+    return memory;
+  }
+
+  // ─────────────────────────────────────────────
+  // Pattern Lab
+  // ─────────────────────────────────────────────
+
+  async createPattern(
+    pattern: Pattern
+  ): Promise<Pattern> {
+    const database = await this.readDatabase();
+
+    database.patterns.push(pattern);
+
+    await this.writeDatabase(database);
+
+    return pattern;
+  }
+
+  async getPattern(
+    id: string
+  ): Promise<Pattern | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.patterns.find(
+        (pattern) => pattern.id === id
+      ) ?? null
+    );
+  }
+
+  async listPatterns(): Promise<Pattern[]> {
+    const database = await this.readDatabase();
+
+    return [...database.patterns];
+  }
+
+  async updatePattern(
+    pattern: Pattern
+  ): Promise<Pattern> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.patterns,
+      pattern,
+      "Pattern"
+    );
+
+    await this.writeDatabase(database);
+
+    return pattern;
+  }
+
+  async createExperiment(
+    experiment: Experiment
+  ): Promise<Experiment> {
+    const database = await this.readDatabase();
+
+    database.experiments.push(experiment);
+
+    await this.writeDatabase(database);
+
+    return experiment;
+  }
+
+  async getExperiment(
+    id: string
+  ): Promise<Experiment | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.experiments.find(
+        (experiment) =>
+          experiment.id === id
+      ) ?? null
+    );
+  }
+
+  async listExperiments(): Promise<
+    Experiment[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.experiments];
+  }
+
+  async updateExperiment(
+    experiment: Experiment
+  ): Promise<Experiment> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.experiments,
+      experiment,
+      "Experiment"
+    );
+
+    await this.writeDatabase(database);
+
+    return experiment;
+  }
+
+  // ─────────────────────────────────────────────
+  // Approvals
+  // ─────────────────────────────────────────────
+
+  async createApproval(
+    approval: ApprovalRequest
+  ): Promise<ApprovalRequest> {
+    const database = await this.readDatabase();
+
+    database.approvals.push(approval);
+
+    await this.writeDatabase(database);
+
+    return approval;
+  }
+
+  async getApproval(
+    id: string
+  ): Promise<ApprovalRequest | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.approvals.find(
+        (approval) => approval.id === id
+      ) ?? null
+    );
+  }
+
+  async listApprovals(): Promise<
+    ApprovalRequest[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.approvals];
+  }
+
+  async updateApproval(
+    approval: ApprovalRequest
+  ): Promise<ApprovalRequest> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.approvals,
+      approval,
+      "Approval"
+    );
+
+    await this.writeDatabase(database);
+
+    return approval;
+  }
+
+  // ─────────────────────────────────────────────
+  // Overrides / Lifelines
+  // ─────────────────────────────────────────────
+
+  async createOverride(
+    override: Override
+  ): Promise<Override> {
+    const database = await this.readDatabase();
+
+    database.overrides.push(override);
+
+    await this.writeDatabase(database);
+
+    return override;
+  }
+
+  async getOverride(
+    id: string
+  ): Promise<Override | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.overrides.find(
+        (override) => override.id === id
+      ) ?? null
+    );
+  }
+
+  async listOverrides(): Promise<Override[]> {
+    const database = await this.readDatabase();
+
+    return [...database.overrides];
+  }
+
+  async updateOverride(
+    override: Override
+  ): Promise<Override> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.overrides,
+      override,
+      "Override"
+    );
+
+    await this.writeDatabase(database);
+
+    return override;
+  }
+
+  // ─────────────────────────────────────────────
+  // Notifications
+  // ─────────────────────────────────────────────
+
+  async createNotification(
+    notification: Notification
+  ): Promise<Notification> {
+    const database = await this.readDatabase();
+
+    database.notifications.push(
+      notification
+    );
+
+    await this.writeDatabase(database);
+
+    return notification;
+  }
+
+  async getNotification(
+    id: string
+  ): Promise<Notification | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.notifications.find(
+        (notification) =>
+          notification.id === id
+      ) ?? null
+    );
+  }
+
+  async listNotifications(): Promise<
+    Notification[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.notifications];
+  }
+
+  async updateNotification(
+    notification: Notification
+  ): Promise<Notification> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.notifications,
+      notification,
+      "Notification"
+    );
+
+    await this.writeDatabase(database);
+
+    return notification;
+  }
+
+  // ─────────────────────────────────────────────
+  // Interventions
+  // ─────────────────────────────────────────────
+
+  async createIntervention(
+    intervention: Intervention
+  ): Promise<Intervention> {
+    const database = await this.readDatabase();
+
+    database.interventions.push(
+      intervention
+    );
+
+    await this.writeDatabase(database);
+
+    return intervention;
+  }
+
+  async getIntervention(
+    id: string
+  ): Promise<Intervention | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.interventions.find(
+        (intervention) =>
+          intervention.id === id
+      ) ?? null
+    );
+  }
+
+  async listInterventions(): Promise<
+    Intervention[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.interventions];
+  }
+
+  async updateIntervention(
+    intervention: Intervention
+  ): Promise<Intervention> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.interventions,
+      intervention,
+      "Intervention"
+    );
+
+    await this.writeDatabase(database);
+
+    return intervention;
+  }
+
+  // ─────────────────────────────────────────────
+  // Accountability history
+  // ─────────────────────────────────────────────
+
+  async createGoalHealthSnapshot(
+    snapshot: GoalHealthSnapshot
+  ): Promise<GoalHealthSnapshot> {
+    const database = await this.readDatabase();
+
+    database.goalHealthSnapshots.push(
+      snapshot
+    );
+
+    await this.writeDatabase(database);
+
+    return snapshot;
+  }
+
+  async getGoalHealthSnapshot(
+    id: string
+  ): Promise<GoalHealthSnapshot | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.goalHealthSnapshots.find(
+        (snapshot) => snapshot.id === id
+      ) ?? null
+    );
+  }
+
+  async listGoalHealthSnapshots(
+    goalId: string
+  ): Promise<GoalHealthSnapshot[]> {
+    const database = await this.readDatabase();
+
+    return database.goalHealthSnapshots.filter(
+      (snapshot) =>
+        snapshot.goalId === goalId
+    );
+  }
+
+  // ─────────────────────────────────────────────
+  // Security
+  // ─────────────────────────────────────────────
+
+  async createSecurityEvent(
+    event: SecurityEvent
+  ): Promise<SecurityEvent> {
+    const database = await this.readDatabase();
+
+    database.securityEvents.push(event);
+
+    await this.writeDatabase(database);
+
+    return event;
+  }
+
+  async listSecurityEvents(): Promise<
+    SecurityEvent[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.securityEvents];
+  }
+
+  async createAuditEvent(
+    event: AuditEvent
+  ): Promise<AuditEvent> {
+    const database = await this.readDatabase();
+
+    database.auditEvents.push(event);
+
+    await this.writeDatabase(database);
+
+    return event;
+  }
+
+  async listAuditEvents(): Promise<
+    AuditEvent[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.auditEvents];
+  }
+
+  // ─────────────────────────────────────────────
+  // Recovery
+  // ─────────────────────────────────────────────
+
+  async createRecoveryRecord(
+    record: RecoveryRecord
+  ): Promise<RecoveryRecord> {
+    const database = await this.readDatabase();
+
+    database.recoveryRecords.push(record);
+
+    await this.writeDatabase(database);
+
+    return record;
+  }
+
+  async getRecoveryRecord(
+    id: string
+  ): Promise<RecoveryRecord | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.recoveryRecords.find(
+        (record) => record.id === id
+      ) ?? null
+    );
+  }
+
+  async listRecoveryRecords(): Promise<
+    RecoveryRecord[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.recoveryRecords];
+  }
+
+  async updateRecoveryRecord(
+    record: RecoveryRecord
+  ): Promise<RecoveryRecord> {
+    const database = await this.readDatabase();
+
+    this.replaceById(
+      database.recoveryRecords,
+      record,
+      "Recovery record"
+    );
+
+    await this.writeDatabase(database);
+
+    return record;
+  }
+
+  // ─────────────────────────────────────────────
+  // System settings
+  // ─────────────────────────────────────────────
+
+  async getSetting(
+    key: string
+  ): Promise<SystemSetting | null> {
+    const database = await this.readDatabase();
+
+    return (
+      database.settings.find(
+        (setting) => setting.key === key
+      ) ?? null
+    );
+  }
+
+  async setSetting(
+    setting: SystemSetting
+  ): Promise<SystemSetting> {
+    const database = await this.readDatabase();
+
+    const index =
+      database.settings.findIndex(
+        (existingSetting) =>
+          existingSetting.key === setting.key
+      );
+
+    if (index === -1) {
+      database.settings.push(setting);
+    } else {
+      database.settings[index] = setting;
+    }
+
+    await this.writeDatabase(database);
+
+    return setting;
+  }
+
+  async listSettings(): Promise<
+    SystemSetting[]
+  > {
+    const database = await this.readDatabase();
+
+    return [...database.settings];
+  }
+}
+
+export const repository =
+  new JsonFileRepository();

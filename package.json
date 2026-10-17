@@ -1,0 +1,34 @@
+{
+  "name": "hiesenberg",
+  "version": "1.0.0",
+  "description": "Its a secret",
+  "main": "index.js",
+  "scripts": {
+  "dev": "next dev",
+  "build": "next build",
+  "start": "next start",
+  "typecheck": "tsc --noEmit"
+}
+  ,"repository": {
+    "type": "git",
+    "url": "git+https://github.com/Murtajiz-Sherazi/Hiesenberg.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Murtajiz-Sherazi/Hiesenberg/issues"
+  },
+  "homepage": "https://github.com/Murtajiz-Sherazi/Hiesenberg#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "next": "^16.3.5",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  }
+}

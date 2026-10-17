@@ -1,0 +1,80 @@
+import {
+  NextResponse,
+} from "next/server";
+
+import {
+  HeisenbergService,
+  NotFoundError,
+  ValidationError,
+} from "@/application/heisenbergService";
+
+import { repository } from "@/infrastructure/jsonFileRepository";
+
+const service =
+  new HeisenbergService(repository);
+
+interface RouteContext {
+  params: Promise<{
+    taskId: string;
+  }>;
+}
+
+export async function POST(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { taskId } =
+      await context.params;
+
+    const task =
+      await service.startTask(
+        taskId
+      );
+
+    return NextResponse.json(task);
+  } catch (error) {
+    if (
+      error instanceof
+      ValidationError
+    ) {
+      return NextResponse.json(
+        {
+          error: error.message,
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      error instanceof
+      NotFoundError
+    ) {
+      return NextResponse.json(
+        {
+          error: error.message,
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    console.error(
+      "Failed to start task:",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        error:
+          "Failed to start task.",
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}

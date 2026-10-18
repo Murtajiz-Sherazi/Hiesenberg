@@ -1798,3 +1798,30 @@ select:focus {
 .message-content pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #241b22; color: var(--paper); padding: 12px; border-radius: 8px; font-size: 14px; }
 .message-content p + p { margin-top: 10px; }
 .inline-form { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+
+/* Continuous workspace and recorded activity */
+.workspace-section,.record-anchor,[id^="task-"],[id^="research-"]{scroll-margin-top:210px}
+.workspace-section{min-height:55vh;padding-bottom:64px}
+.workspace-divider{border-top:1px solid #b9915060;padding-top:48px;margin:20px 0 32px}
+.workspace-divider h2{font-size:clamp(32px,5vw,52px);margin:8px 0}
+.digital-clock{font-variant-numeric:tabular-nums;font-family:monospace;font-size:32px;letter-spacing:.12em;color:var(--oxblood);display:block;margin-top:8px}
+.page-date small{font-size:11px;opacity:.65}
+.brand-diamond{transform:none;border:0;font-size:26px;line-height:1;isolation:isolate}
+.brand-diamond::after{content:"";position:absolute;inset:0;border:1px solid var(--gold-light);transform:rotate(45deg);z-index:-1}
+.orbit{animation:none!important;transform-style:preserve-3d}
+.electron{position:absolute;inset:-2px;border-radius:50%;animation:electronRevolve 5s linear infinite}
+.electron::after{content:"";position:absolute;top:-3px;left:50%;width:7px;height:7px;background:#fff1ba;border-radius:50%;box-shadow:0 0 9px #e3bb77}
+.orbit-two .electron{animation-duration:7s;animation-delay:-2s}.orbit-three .electron{animation-duration:9s;animation-delay:-4s}
+.atom-thinking .electron{animation-duration:1.3s}
+@keyframes electronRevolve{to{transform:rotate(360deg)}}
+.pressure-overview,.activity-calendar{margin-bottom:32px}
+.pressure-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,1fr);gap:24px;align-items:center}
+.pressure-pie{width:100%;overflow:visible;max-height:360px;padding-top:20px}
+.pie-slice{cursor:pointer;transition:transform .25s ease;outline:none}.pie-slice:hover,.pie-slice:focus{transform:translateY(-14px);filter:drop-shadow(0 8px 5px #34232c55)}.pie-slice:focus path:last-child{stroke:#251521;stroke-width:4px}.pie-depth{filter:brightness(.62)}
+.pie-legend button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:14px;border:0;border-bottom:1px solid #b9915030;background:transparent;color:inherit}.pie-legend i{width:14px;height:14px;border-radius:50%;flex-shrink:0}.pie-legend span{flex:1}.pie-legend small{display:block;margin-top:6px;opacity:.7}
+.calendar-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}.calendar-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.calendar-controls button{border:1px solid #b9915060;border-radius:8px;padding:8px 12px;background:transparent;color:inherit}.calendar-controls h3{min-width:140px;text-align:center}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:24px}.calendar-grid>strong{text-align:center;padding:12px 0;font-size:13px}
+.calendar-day{min-width:0;min-height:130px;padding:10px 6px;border:1px solid #b9915040;border-radius:10px;background:#fffaf4a0;color:inherit;text-align:left;display:flex;flex-direction:column;gap:5px}.calendar-day.selected{outline:2px solid #77364b;background:#f5e9df}.calendar-day.today>b{background:#77364b;color:white;border-radius:50%;width:26px;height:26px;text-align:center;line-height:26px}.calendar-sticker{display:block;max-width:100%;padding:4px;border-radius:4px;background:#b9915028;color:#663448;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transform:rotate(-2deg)}
+.calendar-agenda{margin-top:28px;border-top:1px solid #b9915040;padding-top:16px}.calendar-event{width:100%;display:flex;justify-content:space-between;gap:16px;padding:15px 0;border:0;border-bottom:1px solid #b9915030;background:transparent;text-align:left;color:inherit}.calendar-event span{white-space:nowrap;color:#77364b}
+@media(max-width:760px){.pressure-layout{grid-template-columns:1fr}.calendar-grid{gap:3px}.calendar-day{min-height:85px;padding:5px 3px}.calendar-sticker{font-size:9px}.calendar-event{flex-direction:column;gap:6px}.activity-calendar{padding:18px}.workspace-section,.record-anchor,[id^="task-"],[id^="research-"]{scroll-margin-top:220px}}
+@media(prefers-reduced-motion:reduce){.electron,.orbit,.atom-core{animation:none!important}.pie-slice{transition:none}.pie-slice:hover,.pie-slice:focus{transform:none}html{scroll-behavior:auto}}

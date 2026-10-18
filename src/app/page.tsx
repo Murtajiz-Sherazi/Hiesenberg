@@ -1,5 +1,6 @@
 
 "use client";
+import { ActivityCalendar, DigitalClock, PressurePie } from "@/components/WorkspaceOverview";
 import { ProfessorWorkspace } from "@/components/ProfessorWorkspace";
 import { IntelligenceWorkspace } from "@/components/IntelligenceWorkspace";
 import { RecordEditor } from "@/components/RecordEditor";
@@ -218,9 +219,9 @@ function Atom({
       className={`heisenberg-atom atom-${state}`}
       aria-hidden="true"
     >
-      <span className="orbit orbit-one" />
-      <span className="orbit orbit-two" />
-      <span className="orbit orbit-three" />
+      <span className="orbit orbit-one"><i className="electron" /></span>
+      <span className="orbit orbit-two"><i className="electron" /></span>
+      <span className="orbit orbit-three"><i className="electron" /></span>
       <span className="atom-core" />
     </span>
   );
@@ -261,12 +262,14 @@ function ProgressRing({
 function Panel({
   children,
   className = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
-    <section className={`panel ${className}`}>
+    <section id={id} className={`panel ${className}`}>
       {children}
     </section>
   );
@@ -450,16 +453,27 @@ export default function Home() {
   const averageProgress = summary.progress;
   const averagePressure = summary.pressure;
 
-  const currentTitle =
-    NAV.find((item) => item.id === view)?.label ||
-    "Command Center";
-
-  function navigate(next: View) {
-    setView(next);
-    void load();
-    setSelectedGoal(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const [visited, setVisited] = useState<Set<View>>(new Set(["command"]));
+  function scrollToRecord(id: string) {
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"start"})));
   }
+  function navigate(next: View) {void load();setView(next);setVisited(p => new Set([...p,next]));scrollToRecord(`workspace-${next}`);}
+  function openRecord(goalId: string | undefined, id: string, section: "goals" | "research" = "goals") {if(goalId)setSelectedGoal(goalId);navigate(section);scrollToRecord(id);}
+  useEffect(() => {
+    const update = () => {
+      const offset=(document.querySelector(".topbar")?.getBoundingClientRect().height || 180)+32;
+      let current: View="command";
+      for(const item of NAV)if((document.getElementById(`workspace-${item.id}`)?.getBoundingClientRect().top ?? Infinity)<=offset)current=item.id;
+      setView(current);setVisited(p=>p.has(current)?p:new Set([...p,current]));
+    };
+    window.addEventListener("scroll",update,{passive:true});return()=>window.removeEventListener("scroll",update);
+  },[]);
+
+  useEffect(() => {
+    const button=document.querySelector<HTMLButtonElement>(`.navigation [data-view="${view}"]`);
+    const nav=button?.parentElement;
+    if(button && nav)nav.scrollTo({left:button.offsetLeft-nav.offsetLeft-nav.clientWidth/2+button.clientWidth/2,behavior:"instant"});
+  },[view]);
 
   function openModal(
     next: typeof modal,
@@ -680,6 +694,8 @@ export default function Home() {
           {NAV.map((item) => (
             <button
               key={item.id}
+              data-view={item.id}
+              aria-current={view === item.id ? "location" : undefined}
               className={
                 view === item.id ? "nav active" : "nav"
               }
@@ -695,27 +711,15 @@ export default function Home() {
         <div className="page-heading">
           <div>
             <span className="eyebrow">
-              HEISENBERG / {currentTitle.toUpperCase()}
+              HEISENBERG / YOUR WORKSPACE
             </span>
             <h1>
-              {activeGoal
-                ? activeGoal.name
-                : view === "command"
-                  ? "The Art of Execution."
-                  : currentTitle}
+              The Art of Execution.
             </h1>
-            <p>
-              {view === "command"
-                ? "A beautiful plan is worthless without the work."
-                : "Clarity. Ownership. Measurable progress."}
+            <p>A beautiful plan is worthless without the work.
             </p>
           </div>
-          <div className="page-date">
-            <span>THE PRESENT MOMENT</span>
-            <strong>
-              {displayDate(new Date().toISOString())}
-            </strong>
-          </div>
+          <DigitalClock />
         </div>
 
         {error && (
@@ -733,8 +737,12 @@ export default function Home() {
           </div>
         )}
 
+        {NAV.map(item=>{const view=item.id;return <section id={`workspace-${view}`} key={view} className="workspace-section" aria-label={item.label}>
+        {view!=="command" && <div className="workspace-divider"><span className="eyebrow">HEISENBERG</span><h2>{item.label}</h2></div>}
         {view === "command" && (
           <>
+            <PressurePie title="Where the pressure lives" goals={goals} onSelect={id=>openRecord(id,`goal-${id}`)} />
+            <ActivityCalendar goals={goals} research={research} onOpen={openRecord} />
             <div className="metric-grid">
               <Panel className="metric-card">
                 <span className="eyebrow">ACTIVE GOALS</span>
@@ -784,8 +792,7 @@ export default function Home() {
                         className="goal-list-item"
                         key={goal.id}
                         onClick={() => {
-                          setSelectedGoal(goal.id);
-                          setView("goals");
+                          openRecord(goal.id, `goal-${goal.id}`);
                         }}
                       >
                         <span className="item-number">
@@ -945,7 +952,7 @@ export default function Home() {
                 <button
                   className="goal-card"
                   key={goal.id}
-                  onClick={() => setSelectedGoal(goal.id)}
+                  onClick={() => openRecord(goal.id, `goal-${goal.id}`)}
                 >
                   <div className="card-top">
                     <span className="eyebrow">
@@ -997,6 +1004,8 @@ export default function Home() {
             >
               ← All goals
             </button>
+            <div id={`goal-${activeGoal.id}`} className="record-anchor" />
+            <PressurePie title="Milestone pressure" goals={activeGoal.miniGoals.map(mini=>({...mini,pressure:mini.pressure || 0,miniGoals:[mini]}))} onSelect={id=>scrollToRecord(`milestone-${id}`)} />
             <Panel className="goal-detail-top">
               <div>
                 <span className="eyebrow">
@@ -1041,7 +1050,7 @@ export default function Home() {
 
             <div className="milestone-stack">
               {activeGoal.miniGoals.map((mini, index) => (
-                <Panel key={mini.id} className="milestone">
+                <div key={mini.id} id={`milestone-${mini.id}`} className="record-anchor"><Panel className="milestone">
                   <div className="milestone-heading">
                     <div>
                       <span className="eyebrow">
@@ -1076,7 +1085,7 @@ export default function Home() {
 
                         return (
                           <div
-                            className={`task-item ${
+                            id={`task-${task.id}`} className={`task-item ${
                               done ? "is-done" : ""
                             }`}
                             key={task.id}
@@ -1138,7 +1147,7 @@ export default function Home() {
                       No tasks in this milestone yet.
                     </p>
                   )}
-                </Panel>
+                </Panel></div>
               ))}
             </div>
           </>
@@ -1252,6 +1261,7 @@ export default function Home() {
               {research.map((project) => (
                 <Panel
                   key={project.id}
+                  id={`research-${project.id}`}
                   className="record research-record"
                 >
                   <div className="record-header">
@@ -1486,7 +1496,7 @@ export default function Home() {
           </>
         )}
 
-        {(view === "reports" || view === "reality" || view === "notifications" || view === "tasks" || view === "activity") && <IntelligenceWorkspace view={view} />}
+        {(view === "reports" || view === "reality" || view === "notifications" || view === "tasks" || view === "activity") && (visited.has(view) ? <IntelligenceWorkspace view={view} /> : <p>Scroll into this section to load its records.</p>)}
 
         {view === "settings" && (
           <>
@@ -1517,6 +1527,7 @@ export default function Home() {
             </Panel>
           </>
         )}
+        </section>;})}
       </main>
 
       <ProfessorWorkspace icon={<Atom state={aiState} />} goalId={selectedGoal || undefined} onChanged={load} onState={setAIState} />

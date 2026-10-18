@@ -77,3 +77,11 @@ No automatic worker schedule, closed-browser notification delivery, authenticato
 - Main remains `98c09f7`; the production database was never written or migrated. Only the owner's unrelated `Favorites/` folder remains untracked.
 
 Resume at preview authentication/environment isolation, then run the acceptance matrix against disposable test storage. Continue the deferred features listed above before declaring full V1 acceptance. Do not treat a green deployment status as a successful live workflow test.
+
+
+## Continuous workspace feedback — October 18
+
+- Implemented all six browser comments on the existing feature branch: continuous sections with smooth navigation and scroll activation, local HH:MM:SS clock, large monthly activity calendar with record links, projected 3D pressure pies with keyboard/hover drill-down, centered H and orbiting electrons.
+- Calendar uses existing saved creation/start/completion timestamps in the browser timezone; it does not reconstruct missing historic timestamps. Reopened tasks whose completion timestamp was cleared do not retain a completion sticker.
+- Pressure slices represent remaining task weight multiplied by (1 + pressure/100). Milestones use the existing accountability engine on their own task subset with their deadline or parent deadline. Empty/completed workloads show an explicit empty state.
+- All 21 unit/security groups pass. Production build passes. Disposable-database Chrome regression passes, including live clock ticking, keyboard chart drill-down, task/research calendar links, scroll activation, existing record editing/completion/chat/report workflows and mobile overflow. No production database writes or schema changes.

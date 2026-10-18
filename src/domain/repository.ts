@@ -26,6 +26,8 @@ import type {
 } from "./entities";
 
 export interface HeisenbergRepository {
+  /** Execute a pure application operation against one snapshot, atomically. */
+  runTransaction?<T>(operation: () => Promise<T>, savepoint?: boolean): Promise<T>;
   // ─────────────────────────────────────────────
   // Goals
   // ─────────────────────────────────────────────

@@ -1,78 +1,15 @@
-import {
-  NextRequest,
-  NextResponse,
-} from "next/server";
-
-import {
-  HeisenbergService,
-  NotFoundError,
-  ValidationError,
-} from "@/application/heisenbergService";
-
-import { repository } from "@/infrastructure/jsonFileRepository";
-
-const service = new HeisenbergService(repository);
-
-interface RouteContext {
-  params: Promise<{
-    approvalId: string;
-  }>;
-}
-
-export async function POST(
-  request: NextRequest,
-  context: RouteContext
-) {
+import { NextRequest, NextResponse } from "next/server";
+import { decideProtectedAction } from "@/application/protectedActions";
+import { ValidationError } from "@/application/heisenbergService";
+import { apiError, jsonBody, optionalText } from "@/lib/api";
+import { requireStepUp } from "@/lib/stepUp";
+export async function POST(request: NextRequest, context: { params: Promise<{ approvalId: string }> }) {
   try {
-    const { approvalId } =
-      await context.params;
-
-    const body = await request.json();
-
-    const approval =
-      await service.decideApproval(
-        approvalId,
-        body.status,
-        body.decisionReason
-      );
-
-    return NextResponse.json(approval);
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
-
-    if (error instanceof NotFoundError) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 404 }
-      );
-    }
-
-    if (error instanceof SyntaxError) {
-      return NextResponse.json(
-        {
-          error:
-            "Request body must contain valid JSON.",
-        },
-        { status: 400 }
-      );
-    }
-
-    console.error(
-      "Failed to decide approval:",
-      error
-    );
-
-    return NextResponse.json(
-      {
-        error:
-          "Failed to decide approval.",
-      },
-      { status: 500 }
-    );
-  }
+    const body = await jsonBody(request);
+    if (body.status !== "approved" && body.status !== "rejected") throw new ValidationError("Choose approve or reject.");
+    const denied = await requireStepUp(request, body.key);
+    if (denied) return denied;
+    const approval = await decideProtectedAction((await context.params).approvalId, body.status, optionalText(body.decisionReason));
+    return NextResponse.json(approval, { status: approval.status === "expired" ? 409 : 200 });
+  } catch (error) { return apiError(error); }
 }

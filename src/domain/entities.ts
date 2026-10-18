@@ -67,6 +67,9 @@ export type IdeaStatus =
   | "considered"
   | "promising"
   | "ready_for_goal"
+  | "on_hold"
+  | "expired"
+  | "converted"
   | "archived";
 
 export type InboxItemType =
@@ -359,6 +362,8 @@ export interface Idea {
   createdAt: string;
   updatedAt?: string;
   convertedGoalId?: string;
+  initialActionDueAt?: string;
+  reviewAt?: string;
 }
 
 export interface InboxItem {
@@ -499,6 +504,8 @@ export interface ApprovalRequest {
   createdAt: string;
   decidedAt?: string;
   decisionReason?: string;
+  expiresAt?: string;
+  executedAt?: string;
 }
 
 export interface Override {

@@ -11,6 +11,7 @@ import {
 } from "@/application/heisenbergService";
 
 import { repository } from "@/infrastructure/jsonFileRepository";
+import { requireStepUp } from "@/lib/stepUp";
 
 const service = new HeisenbergService(repository);
 
@@ -29,6 +30,8 @@ export async function POST(
       await context.params;
 
     const body = await request.json();
+    const denied = await requireStepUp(request, body?.key);
+    if (denied) return denied;
 
     const override =
       await service.useOverride(

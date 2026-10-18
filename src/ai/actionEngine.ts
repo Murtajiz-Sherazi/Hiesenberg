@@ -1,7 +1,9 @@
-import { HeisenbergService } from "@/application/heisenbergService";
+import { HeisenbergService, ValidationError } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { evaluateAIActionPermission } from "@/ai/permissions";
 import { enqueueResearchJob } from "@/ai/autonomyJobs";
+import { validateAction } from "@/ai/contracts";
+import { researchReport } from "@/application/researchReports";
 
 const service = new HeisenbergService(repository);
 
@@ -75,6 +77,26 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
   let objectType: string | undefined;
 
   switch (action.action) {
+    case "list_research": data = await repository.listResearchProjects(); break;
+    case "create_pattern": data = await service.createPattern({ title: text(args.title) ?? "", description: text(args.description) ?? "", polarity:"neutral", evidenceLevel:"hypothesis", confidence:numberValue(args.confidence) }); objectType="pattern"; break;
+    case "get_research_report": data = await researchReport(text(args.researchId) ?? ""); break;
+    case "list_goals": data = await service.listGoals(); break;
+    case "get_goal": data = await service.getGoal(text(args.goalId) ?? ""); break;
+    case "get_goal_progress": data = await service.getGoalProgressSummary(text(args.goalId) ?? ""); break;
+    case "get_goal_accountability": data = await service.getGoalAccountability(text(args.goalId) ?? ""); break;
+    case "list_mini_goals": data = await service.listMiniGoals(text(args.goalId) ?? ""); break;
+    case "list_tasks": data = await service.listTasksByGoal(text(args.goalId) ?? ""); break;
+    case "list_ideas": data = await service.listIdeas(); break;
+    case "list_memory": data = await service.listMemories(); break;
+    case "list_patterns": data = await service.listPatterns(); break;
+    case "list_pending_approvals": data = await service.listPendingApprovals(); break;
+    case "list_notifications": data = await service.listNotifications(); break;
+    case "complete_task": data = await service.completeTask(text(args.taskId) ?? ""); objectType = "task"; break;
+    case "update_task": data = await service.updateTask(text(args.taskId) ?? "", args.changes as Parameters<HeisenbergService["updateTask"]>[1]); objectType = "task"; break;
+    case "create_idea": data = await service.createIdea({ name: text(args.name) ?? "", description: text(args.description) }); objectType = "idea"; break;
+    case "capture_inbox_item": data = await service.captureInboxItem({ title: text(args.title) ?? "", content: text(args.content), type: "thought", source: "professor" }); objectType = "inbox"; break;
+    case "add_research_source": data = await service.addResearchSource({ researchId: text(args.researchId) ?? "", title: text(args.title) ?? "", url: text(args.url), notes: text(args.notes) }); objectType = "research_source"; break;
+    case "complete_research_project": data = await service.completeResearchProject(text(args.researchId) ?? "", { conclusion: text(args.conclusion), uncertainty: text(args.uncertainty) }); objectType = "research"; break;
     case "create_goal":
       data = await service.createGoal({
         name: text(args.name) ?? "Untitled goal",
@@ -167,7 +189,7 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
         goalId: text(args.goalId),
         title: text(args.title) ?? "Memory",
         content: text(args.content) ?? "",
-        strength: (text(args.strength) as any) ?? "medium",
+        strength: (text(args.strength) as any) ?? "moderate",
         confidence: numberValue(args.confidence),
       });
       objectType = "memory";
@@ -187,6 +209,7 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
       break;
 
     case "set_ui_preference":
+      if (args.key !== "professor.name" || typeof args.value !== "string" || !args.value.trim() || args.value.length > 60) throw new Error("Only the assistant display name is currently supported (1–60 characters).");
       data = await service.setSetting(`ui.${text(args.key) ?? "unknown"}`, JSON.stringify(args.value ?? null));
       objectType = "setting";
       break;
@@ -223,35 +246,60 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
   };
 }
 
-export async function executeHeisenbergActions(actions: HeisenbergAction[]): Promise<HeisenbergActionResult[]> {
+export async function executeHeisenbergActions(actions: HeisenbergAction[], executionId?: string): Promise<HeisenbergActionResult[]> {
+  if (executionId) {
+    if (!/^[a-zA-Z0-9-]{1,80}$/.test(executionId)) throw new Error("Invalid execution ID.");
+    return repository.runTransaction!(async () => {
+      const key = `private.actions.${executionId}`;
+      const previous = await service.getSetting(key);
+      if (previous) return JSON.parse(previous.value) as HeisenbergActionResult[];
+      const results = await executeHeisenbergActions(actions);
+      await service.setSetting(key, JSON.stringify(results));
+      return results;
+    });
+  }
   const aliases: AliasMap = new Map();
   const results: HeisenbergActionResult[] = [];
 
-  for (const action of actions.slice(0, 60)) {
+  if (!Array.isArray(actions) || actions.length > 12) throw new Error("At most 12 actions may execute per request.");
+  const seen = new Map<string, HeisenbergActionResult>();
+  for (const action of actions) {
+    try { validateAction(action); } catch (error) {
+      results.push({ action: typeof action?.action === "string" ? action.action : "invalid", status: "denied", message: error instanceof Error ? error.message : "Invalid action." });
+      continue;
+    }
+    const fingerprint = JSON.stringify([action.action, action.args ?? {}]);
+    const previous = seen.get(fingerprint);
+    if (previous) {
+      if (action.alias && previous.objectId) aliases.set(action.alias, previous.objectId);
+      results.push({ ...previous, alias: action.alias });
+      continue;
+    }
     const permission = evaluateAIActionPermission(action.action);
     let result: HeisenbergActionResult;
 
     if (permission.decision === "deny") {
       result = { action: action.action, alias: action.alias, status: "denied", message: permission.reason };
-    } else if (permission.decision === "require_strong_approval") {
+    } else if (permission.decision === "require_strong_approval" || permission.decision === "require_approval") {
       const approval = await service.createApproval({
         type: approvalType(action.action),
         title: `Owner authorization: ${action.action}`,
         description: action.reason ?? `Professor Heisenberg requests authorization to execute ${action.action}.`,
-        proposedChange: JSON.stringify(action),
+        proposedChange: JSON.stringify({ ...action, args: resolve(action.args ?? {}, aliases) }),
         impact: permission.reason,
         reversible: permission.reversible,
       });
       result = { action: action.action, alias: action.alias, status: "approval_required", approvalId: approval.id, message: "Owner Golden Key authorization is required before this action can execute." };
     } else {
       try {
-        result = await executeAllowed(action, aliases);
+        result = await repository.runTransaction!(() => executeAllowed(action, aliases), true);
       } catch (error) {
         result = { action: action.action, alias: action.alias, status: "failed", message: error instanceof Error ? error.message : "Unknown action execution failure." };
       }
     }
 
     await audit(result, action.reason);
+    seen.set(fingerprint, result);
     results.push(result);
   }
 
@@ -266,8 +314,10 @@ export function extractActionEnvelope(raw: string): { message: string; actions: 
   try {
     const parsed = JSON.parse(match[1].trim());
     actions = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.actions) ? parsed.actions : [];
+    if (actions.length > 12) throw new Error("Too many actions.");
+    for (const action of actions) validateAction(action);
   } catch {
-    actions = [];
+    throw new ValidationError("Professor returned an invalid or unavailable action proposal; no actions executed. Your message is saved for retry.");
   }
 
   return { message: raw.replace(match[0], "").trim(), actions };

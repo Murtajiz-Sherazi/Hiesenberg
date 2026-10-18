@@ -1,3 +1,4 @@
+import { ACTION_FIELDS } from "@/ai/contracts";
 import {
   evaluateAIActionPermission,
   type AIActionPermission,
@@ -534,7 +535,14 @@ const TOOL_DEFINITIONS: HeisenbergToolDefinition[] =
   ];
 
 export const HEISENBERG_TOOLS: HeisenbergTool[] =
-  TOOL_DEFINITIONS.map(
+  [...TOOL_DEFINITIONS.filter(tool => Object.hasOwn(ACTION_FIELDS, tool.name)),
+    ...Object.entries(ACTION_FIELDS).filter(([name]) => !TOOL_DEFINITIONS.some(tool => tool.name === name)).map(([name, fields]) => ({
+      name, description: name.replaceAll("_", " "), category: "control" as const,
+      parameters: { ...Object.fromEntries(fields.map(field => [field, "string (required)"])),
+        ...(name.startsWith("update_") ? {changes:"object (required): name?, description?, deadline? (tasks), targetDate? (goals), weight? (tasks); never status or security fields"} : {}),
+      },
+    })),
+  ].map(
     (tool) => ({
       ...tool,
       permission:
@@ -565,7 +573,7 @@ export function serializeHeisenbergTools(): string {
     "Permission decisions are authoritative and must be respected.",
     "",
     JSON.stringify(
-      HEISENBERG_TOOLS,
+      HEISENBERG_TOOLS.filter(tool => Object.hasOwn(ACTION_FIELDS, tool.name)),
       null,
       2
     ),

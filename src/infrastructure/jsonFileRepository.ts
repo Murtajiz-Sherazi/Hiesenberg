@@ -1,4 +1,5 @@
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import type {
   Activity,
   AIMemory,
@@ -110,8 +111,13 @@ function normalizeDatabase(
   input: Partial<Database>
 ): Database {
   const empty = createEmptyDatabase();
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid stored state; refusing to replace data.");
+  for (const key of Object.keys(empty) as Array<keyof Database>) {
+    if (key in input && !Array.isArray(input[key])) throw new Error("Invalid stored collection; refusing to replace data.");
+  }
 
   return {
+    ...input,
     goals: Array.isArray(input.goals)
       ? input.goals
       : empty.goals,
@@ -226,17 +232,59 @@ function normalizeDatabase(
   };
 }
 
+export class StateConflictError extends Error {
+  constructor() { super("Concurrent update detected. Retry the action."); this.name = "StateConflictError"; }
+}
+
 export class JsonFileRepository
   implements HeisenbergRepository
 {
-  constructor(_filePath?: string) {}
+  private readonly transactions = new AsyncLocalStorage<{ database: Database; dirty: boolean }>();
+
+  constructor(_filePath?: string) {
+    return new Proxy(this, {
+      get: (target, key, receiver) => {
+        const value = Reflect.get(target, key, receiver);
+        if (typeof value === "function" && /^(create|update|delete|list|get)/.test(String(key))) {
+          return (...args: unknown[]) => target.runTransaction(() => value.apply(target, args));
+        }
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  }
+
+  async runTransaction<T>(operation: () => Promise<T>, savepoint = false): Promise<T> {
+    const current = this.transactions.getStore();
+    if (current) {
+      if (!savepoint) return operation();
+      const backup = structuredClone(current.database);
+      Object.defineProperty(backup, "__revision", { value: (current.database as Database & { __revision?: number }).__revision, enumerable: false });
+      const wasDirty = current.dirty;
+      try { return await operation(); }
+      catch (error) { current.database = backup; current.dirty = wasDirty; throw error; }
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const state = { database: await this.readDatabase(), dirty: false };
+      const result = await this.transactions.run(state, operation);
+      try {
+        if (state.dirty) await this.writeDatabase(state.database);
+        return result;
+      } catch (error) {
+        // Retry only a confirmed CAS conflict, never a network/unknown outcome.
+        if (!(error instanceof StateConflictError) || attempt === 2) throw error;
+      }
+    }
+    throw new StateConflictError();
+  }
 
   private async readDatabase(): Promise<Database> {
+    const state = this.transactions.getStore();
+    if (state) return state.database;
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error("Cloud storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
     const response = await fetch(`${url}/rest/v1/heisenberg_state?account_id=eq.owner&select=revision,data`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store"
+      headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store", signal: AbortSignal.timeout(10000)
     });
     if (!response.ok) throw new Error(`Cloud read failed (${response.status})`);
     const rows = (await response.json()) as Array<{revision:number; data:Partial<Database>}>;
@@ -247,6 +295,8 @@ export class JsonFileRepository
   }
 
   private async writeDatabase(database: Database): Promise<void> {
+    const state = this.transactions.getStore();
+    if (state) { state.dirty = true; return; }
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error("Cloud storage is not configured.");
@@ -255,11 +305,11 @@ export class JsonFileRepository
     const response = await fetch(`${url}/rest/v1/rpc/heisenberg_compare_and_swap`, {
       method: "POST",
       headers: {apikey:key, Authorization:`Bearer ${key}`, "Content-Type":"application/json"},
-      body: JSON.stringify({expected_revision:revision, new_data:database}), cache:"no-store"
+      body: JSON.stringify({expected_revision:revision, new_data:database}), cache:"no-store", signal: AbortSignal.timeout(10000)
     });
     if (!response.ok) throw new Error(`Cloud write failed (${response.status})`);
     const updated = (await response.json()) as boolean;
-    if (!updated) throw new Error("Concurrent update detected. No data was overwritten; retry the action.");
+    if (updated !== true) throw new StateConflictError();
   }
 
   private replaceById<T extends { id: string }>(

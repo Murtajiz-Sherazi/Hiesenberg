@@ -20,6 +20,8 @@ export interface AIActionPermission {
 }
 
 const READ_ACTIONS = new Set([
+  "list_research",
+  "get_research_report",
   "list_goals",
   "get_goal",
   "get_goal_progress",
@@ -49,6 +51,7 @@ const LOW_RISK_ACTIONS = new Set([
   "create_task",
   "update_task",
   "start_task",
+  "complete_task",
   "block_task",
   "add_proof",
   "create_commitment",

@@ -69,12 +69,12 @@ export function PressurePie({
   onSelect: (id: string) => void;
 }) {
   const colors = [
-    "#77364b",
-    "#b48a48",
-    "#557c79",
-    "#9e6b7c",
-    "#6a688d",
-    "#a46b40",
+    "#829fac",
+    "#b9a47c",
+    "#708b83",
+    "#a6afb5",
+    "#5c7184",
+    "#a18665",
   ];
   const slices = goals
     .map((g) => ({

@@ -8,9 +8,9 @@
   --black: #eff2f7;
   --muted: #b1bdcc;
   --line: #a9bdd22b;
-  --oxblood: #e5a5bc;
+  --oxblood: #c8b58e;
   --oxblood-deep: #1b222d;
-  --oxblood-light: #edbad0;
+  --oxblood-light: #dfd0b2;
   --gold: #dfc38e;
   --gold-light: #ead6af;
   --gold-dark: #d1b581;
@@ -52,12 +52,12 @@ body,
 .button.primary,
 .calendar-mode button[aria-pressed="true"],
 .workspace-tabs button[aria-pressed="true"] {
-  background: #b87591;
+  background: #b9a47c;
   color: #111820;
-  border-color: #ce8faa;
+  border-color: #c8b58e;
 }
 .button.primary:hover {
-  background: #d295b0;
+  background: #d0bd98;
   color: #111820;
   box-shadow: 0 8px 24px #070a1040;
 }
@@ -132,7 +132,7 @@ body,
 }
 .goal-detail-top {
   box-shadow: 12px 12px 0 #10161e;
-  border-left-color: #d49aaf;
+  border-left-color: #b9a47c;
 }
 .milestone {
   border-top-color: var(--gold);
@@ -148,9 +148,9 @@ body,
   color: var(--muted);
 }
 .dashboard-grid > .dark-card {
-  background: #303040;
+  background: #2d3742;
   box-shadow: 12px 12px 0 #10161e;
-  border: 1px solid #c694a442;
+  border: 1px solid #a8b7c442;
   color: var(--ink);
 }
 .dark-card h2,
@@ -162,7 +162,7 @@ body,
   color: #141b23;
 }
 .dark-decoration {
-  color: #e4b2c00b;
+  color: #c9b9950b;
 }
 #workspace-command .metric-card {
   border-color: var(--line);
@@ -184,7 +184,7 @@ body,
   color: #ead3a3;
 }
 .state-unavailable {
-  color: #f1b0b4;
+  color: #e6b49c;
 }
 .pie-legend button,
 .pressure-overview h2 {
@@ -209,16 +209,16 @@ body,
 }
 .calendar-day.selected {
   background: #394458;
-  outline-color: #e0abc0;
+  outline-color: #c8b58e;
 }
 .calendar-day.today > b {
-  background: #dda8be;
+  background: #c8b58e;
   color: #171c23;
 }
 .calendar-sticker {
-  background: #e6b3c51a;
-  color: #f1c6d6;
-  border-color: #db9db6;
+  background: #b8cbd51a;
+  color: #d2dfe5;
+  border-color: #8fabb8;
   box-shadow: 2px 3px 0 #11172070;
 }
 .category-research {
@@ -227,9 +227,9 @@ body,
   background: #d5bc8719;
 }
 .category-decision {
-  color: #d6cef1;
-  border-color: #b9a6d6;
-  background: #b9a6d614;
+  color: #cad9de;
+  border-color: #92aeb8;
+  background: #92aeb814;
 }
 .calendar-event small,
 .calendar-side label,
@@ -264,7 +264,7 @@ body,
   box-shadow: 6px 6px 0 #10161e;
 }
 #workspace-ideas .record:nth-child(2n) {
-  background: #353340;
+  background: #303b40;
 }
 .decision-options article {
   background: #1d2530;
@@ -293,7 +293,7 @@ textarea::placeholder {
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: #dfb2c4;
+  border-color: #c8b58e;
 }
 .record-editor[open],
 .pattern-explorer,
@@ -304,12 +304,12 @@ select:focus {
   background: #435065;
 }
 .pattern-track > i {
-  background: #d6a2b9;
+  background: #9eb4bd;
 }
 .notice.error {
-  color: #f1bdc6;
-  background: #472d39;
-  border-color: #b67f8d;
+  color: #e9c0ab;
+  background: #3d302b;
+  border-color: #af8974;
 }
 .loading-line {
   background: #344152;
@@ -333,8 +333,8 @@ select:focus {
   box-shadow: none;
 }
 .chat-bubble.user {
-  background: #4a3548;
-  color: #f1e6ec;
+  background: #34434c;
+  color: #e4eaed;
 }
 .chat-bubble.user .chat-role {
   color: #ead1ad;
@@ -350,11 +350,11 @@ select:focus {
 .chat-bubble button,
 .approval-card button {
   background: #303c4c;
-  color: #efcfdf;
-  border-color: #c9afbf55;
+  color: #dfd0b2;
+  border-color: #b5c5cc55;
 }
 .chat-form button {
-  background: #ba819b;
+  background: #b9a47c;
   color: #111820;
 }
 .chat-form button:disabled {
@@ -384,7 +384,7 @@ select:focus {
   color: var(--ink);
 }
 .login-card [role="alert"] {
-  color: #f1b0b4;
+  color: #e6b49c;
 }
 button:focus-visible,
 a:focus-visible,
@@ -395,7 +395,7 @@ textarea:focus-visible {
   outline-color: #e6c98e;
 }
 ::selection {
-  background: #b67c98;
+  background: #adbdc4;
   color: #111820;
 }
 /* Only the edge banner catches input; the rest of the viewport stays usable. */

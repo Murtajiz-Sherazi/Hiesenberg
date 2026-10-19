@@ -32,9 +32,9 @@ function OrbitalFallback() {
     <svg viewBox="0 0 600 520" className="orbital-fallback" aria-hidden="true">
       <defs>
         <radialGradient id="orb-core">
-          <stop stopColor="#c0947a" />
-          <stop offset=".45" stopColor="#763342" />
-          <stop offset="1" stopColor="#331e27" />
+          <stop stopColor="#a5b9c2" />
+          <stop offset=".45" stopColor="#425c6b" />
+          <stop offset="1" stopColor="#17222c" />
         </radialGradient>
         <linearGradient id="orb-metal">
           <stop stopColor="#6d5140" />
@@ -75,7 +75,7 @@ function OrbitalFallback() {
       </g>
       <circle cx="300" cy="250" r="67" fill="url(#orb-core)" />
       <circle cx="131" cy="355" r="17" fill="#dfc28b" />
-      <circle cx="464" cy="366" r="13" fill="#672b3b" />
+      <circle cx="464" cy="366" r="13" fill="#354956" />
     </svg>
   );
 }
@@ -177,14 +177,14 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
         const camera = new T.PerspectiveCamera(34, 1, 0.1, 100);
         camera.position.set(0, 0.5, 9.8);
         camera.lookAt(0, 0, 0);
-        scene.add(new T.HemisphereLight(0xffedd9, 0x4d2431, economy ? 1.2 : 3));
+        scene.add(new T.HemisphereLight(0xffedd9, 0x243240, economy ? 1.2 : 3));
         const key = new T.DirectionalLight(0xffedd5, economy ? 2 : 5);
         key.position.set(-4, 6, 5);
         scene.add(key);
         const rim = new T.DirectionalLight(0xffffff, economy ? 1.5 : 4);
         rim.position.set(4, 1, -2);
         scene.add(rim);
-        const fill = new T.PointLight(0xc28961, economy ? 8 : 35, 20);
+        const fill = new T.PointLight(0xc2b08c, economy ? 8 : 35, 20);
         fill.position.set(0, -2, 4);
         scene.add(fill);
         const material = (
@@ -200,16 +200,16 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
               })
             : new T.MeshStandardMaterial({ color, metalness, roughness });
         const gold = material(0xb69a70, 0.86, 0.24);
-        const dark = material(0x3b2930, 0.72, 0.28);
+        const dark = material(0x26333f, 0.72, 0.28);
         const ivory = material(0xf2e9dc, 0.35, 0.22);
         const coreMaterial = economy
           ? new T.MeshPhongMaterial({
-              color: 0x672b3b,
-              specular: 0xbe8a7c,
+              color: 0x354956,
+              specular: 0xb9c5cc,
               shininess: 90,
             })
           : new T.MeshPhysicalMaterial({
-              color: 0x672b3b,
+              color: 0x354956,
               metalness: 0.65,
               roughness: 0.2,
               clearcoat: 1,
@@ -368,7 +368,7 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
           });
           core.rotation.y = time * 0.25;
           coreMaterial.emissive.set(
-            stateRef.current === "approval" ? 0xb38942 : 0x672b3b,
+            stateRef.current === "approval" ? 0xb38942 : 0x354956,
           );
           coreMaterial.emissiveIntensity =
             stateRef.current === "approval"

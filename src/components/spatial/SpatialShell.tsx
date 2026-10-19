@@ -168,7 +168,7 @@ function CursorParticleField() {
           continue;
         }
         ctx.globalAlpha = p.life * 0.45;
-        ctx.fillStyle = i % 3 ? "#672b3b" : "#b69a70";
+        ctx.fillStyle = i % 3 ? "#8fabb8" : "#b69a70";
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
         ctx.fill();

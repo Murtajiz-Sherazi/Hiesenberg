@@ -148,7 +148,7 @@ export function PatternExplorer({ goals }: { goals: WorkspaceGoal[] }) {
               />
               <polyline
                 fill="none"
-                stroke="#672b3b"
+                stroke="#8fabb8"
                 strokeWidth="2"
                 points={trend
                   .map(

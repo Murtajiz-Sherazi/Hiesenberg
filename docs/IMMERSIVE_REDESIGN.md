@@ -27,4 +27,28 @@ On October 20, 2026, inspected APEX Habit, Framer Design and Fabrica marketplace
 
 ## Acceptance evidence
 
-Pending implementation. No phase is accepted based solely on a build.
+Local acceptance passed for the implemented stages. Final branch/remote status is recorded in the handoff below.
+
+- `npm run build`: PASS (Next 16.3.8, strict TypeScript, production prerender).
+- `npm test`: 23 groups PASS, including new calendar deadline/link/timestamp tests and all existing auth, CAS, approvals, progress and AI contract tests.
+- Production HTTP integration: 224 private route checks PASS; home requires login; absent Redis remains fail-closed.
+- Production Chrome against disposable Supabase mock: PASS. Includes goal creation/edit, milestone/task creation, completion/reopen, authoritative progress after reload, evidence, persisted failed chat/retry, Shift+Enter, report/research/notification workflows, idea conversion and memory correction.
+- New browser gates: task deep link after reload, back/forward, searchable chapter menu via Ctrl+K, month/week/day/timeline, calendar task/research links, quick capture save confirmation, memory search and real completion trend exploration.
+- Visual/control gates: full/reduced/minimal settings persist, trail toggle persists, cursor overlay has pointer-events:none, keyboard/drag sculpture rotation, pause stops frame production, offscreen scene is disposed, offline state follows the browser, approval controls require a key, mobile overflow absent, WebGL-denied browser retains navigation and static sculpture.
+- Timezone gate: production test server runs UTC and browser runs Asia/Dubai. Date-dependent calendar/trend output is mounted on the client to prevent timezone hydration errors. Date-only deadlines retain their calendar date.
+- Visual QA: inspected desktop hero, mobile hero/chat, calendar and goal captures. Header/launcher are hidden only in isolated calendar component captures to avoid sticky-overlay artifacts; normal hero captures retain the full UI.
+- Performance sample in local Chrome at 1440×1000, DPR 1: 21,396 triangles, approximately 1.3–1.7 ms average renderer submission; sampled browser rAF cadence approximately 6.95 ms. This measures a small local sample, not GPU completion or a universal FPS promise. Scene DPR is capped, expensive imports are lazy, constrained pixel ratios are reduced, offscreen/hidden work pauses, idle cursor loops stop, and GPU resources are disposed.
+- Largest emitted JS chunks are about 383 KB uncompressed. Three.js is loaded separately on scene visibility; no animation framework is installed. Fonts total approximately 317 KB, self-hosted under OFL licenses.
+
+## Boundaries and remaining acceptance
+
+- No API handler, backend service, schema, production row, environment variable or authentication implementation was changed. The existing application/dashboard backend remains the source of progress and pressure.
+- Calendar/analytics describe existing saved timestamps. Missing history, cleared completion dates and unrecorded work cannot be reconstructed. Decision-specific pros/cons are not fabricated when the source contains only option strings and overall reasoning/outcomes.
+- Calendar is a recorded-event and deadline browser; editing opens the real goal/task/research workspace. No unsupported calendar-write API is introduced.
+- Motion/trail preferences are local to this browser/device. They are not silently synced through new backend settings.
+- Live Gemini action execution and protected production writes were intentionally not exercised. Existing deterministic action/security tests run against isolated data. Preview service connectivity and production credential/Redis configuration remain as previously configured.
+- Desktop and mobile checks use Chrome/Chromium viewport emulation; physical iOS/Android and broad GPU coverage still need owner/device acceptance. A green preview deployment alone is not a live-data workflow test.
+
+## Review handoff
+
+This redesign is based on the existing unmerged reliability preview branch, not a production merge. Review the frontend-only delta against `feature/heisenberg-v1-reliability`. Main remains untouched. Never merge main without explicit owner approval.

@@ -85,3 +85,8 @@ Resume at preview authentication/environment isolation, then run the acceptance 
 - Calendar uses existing saved creation/start/completion timestamps in the browser timezone; it does not reconstruct missing historic timestamps. Reopened tasks whose completion timestamp was cleared do not retain a completion sticker.
 - Pressure slices represent remaining task weight multiplied by (1 + pressure/100). Milestones use the existing accountability engine on their own task subset with their deadline or parent deadline. Empty/completed workloads show an explicit empty state.
 - All 21 unit/security groups pass. Production build passes. Disposable-database Chrome regression passes, including live clock ticking, keyboard chart drill-down, task/research calendar links, scroll activation, existing record editing/completion/chat/report workflows and mobile overflow. No production database writes or schema changes.
+
+
+## Immersive frontend redesign — October 20
+
+Dedicated branch `feature/immersive-3d-rebirth` starts from `766447d`. See `docs/IMMERSIVE_REDESIGN.md` for the audited workflows, references, visual plan, test evidence and limitations. Added Three.js orbital sculpture, local motion/trail settings, spatial chapters and history-aware navigation, self-hosted OFL fonts, redesigned calendar with week/day/timeline and real deadlines/decisions/reports, fast capture, goal gallery, searchable archive and saved-completion exploration. Existing APIs/backends/authentication and production data are unchanged. Local build, 23 test groups, 224 HTTP auth checks and expanded desktop/mobile browser acceptance pass. New preview and remote checks must be verified before handoff. This is not a merge or a claim that the deferred backend V1 mission is complete.

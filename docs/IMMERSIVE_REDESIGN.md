@@ -37,7 +37,7 @@ Local acceptance passed for the implemented stages. Final branch/remote status i
 - Visual/control gates: full/reduced/minimal settings persist, trail toggle persists, cursor overlay has pointer-events:none, keyboard/drag sculpture rotation, pause stops frame production, offscreen scene is disposed, offline state follows the browser, approval controls require a key, mobile overflow absent, WebGL-denied browser retains navigation and static sculpture.
 - Timezone gate: production test server runs UTC and browser runs Asia/Dubai. Date-dependent calendar/trend output is mounted on the client to prevent timezone hydration errors. Date-only deadlines retain their calendar date.
 - Visual QA: inspected desktop hero, mobile hero/chat, calendar and goal captures. Header/launcher are hidden only in isolated calendar component captures to avoid sticky-overlay artifacts; normal hero captures retain the full UI.
-- Performance sample in local Chrome at 1440×1000, DPR 1: 21,396 triangles, approximately 1.3–1.7 ms average renderer submission; sampled browser rAF cadence approximately 6.95 ms. This measures a small local sample, not GPU completion or a universal FPS promise. Scene DPR is capped, expensive imports are lazy, constrained pixel ratios are reduced, offscreen/hidden work pauses, idle cursor loops stop, and GPU resources are disposed.
+- Performance sample in local Chrome at 1440×1000, DPR 1: 21,396 triangles, approximately 1.3–6.6 ms average renderer submission across local samples; sampled browser rAF cadence approximately 6.95 ms. This measures a small local sample, not GPU completion or a universal FPS promise. Scene DPR is capped, expensive imports are lazy, constrained pixel ratios are reduced, offscreen/hidden work pauses, idle cursor loops stop, and GPU resources are disposed.
 - Largest emitted JS chunks are about 383 KB uncompressed. Three.js is loaded separately on scene visibility; no animation framework is installed. Fonts total approximately 317 KB, self-hosted under OFL licenses.
 
 ## Boundaries and remaining acceptance
@@ -52,3 +52,8 @@ Local acceptance passed for the implemented stages. Final branch/remote status i
 ## Review handoff
 
 This redesign is based on the existing unmerged reliability preview branch, not a production merge. Review the frontend-only delta against `feature/heisenberg-v1-reliability`. Main remains untouched. Never merge main without explicit owner approval.
+
+
+### Software-renderer follow-up
+
+The first Linux browser run passed install, all unit/security tests, production build and HTTP auth checks, then exposed a startup stall while the 3D renderer initialized. The scene now detects software adapters, <=4-core devices and reduced/minimal motion: those paths use direct Phong lighting, simpler geometry and DPR <=1, without generated studio reflections. Capable full-motion hardware retains the original studio materials. A browser test forces a 2-core device and verifies lightweight WebGL plus immediate goal navigation. Remote acceptance is checked again after this change.

@@ -179,12 +179,10 @@ async function main() {
       .click();
     await expect(page.locator("#workspace-goals .task-item")).toBeInViewport();
     await expect(page.locator(".navigation .active")).toHaveText("Goals");
-    await page
-      .locator(".goal-detail-top")
-      .screenshot({
-        path: "artifacts/spatial-goal.png",
-        style: ".topbar,.professor-dock{visibility:hidden!important}",
-      });
+    await page.locator(".goal-detail-top").screenshot({
+      path: "artifacts/spatial-goal.png",
+      style: ".topbar,.professor-dock{visibility:hidden!important}",
+    });
     const taskLink = page.url();
     assert.ok(taskLink.includes("#task-"), "Calendar writes a deep link");
     await page.reload();
@@ -630,6 +628,33 @@ async function main() {
     await expect(page.locator(".scene-status")).toContainText("offline");
     await context.setOffline(false);
     await page.unroute("**/api/approvals");
+    const economyContext = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: "no-preference",
+      timezoneId: "Asia/Dubai",
+    });
+    await economyContext.addCookies(await context.cookies());
+    await economyContext.addInitScript(() =>
+      Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 2 }),
+    );
+    const economyPage = await economyContext.newPage();
+    economyPage.setDefaultTimeout(10000);
+    await economyPage.goto(base);
+    await expect(economyPage.locator(".scene-canvas")).toHaveAttribute(
+      "data-quality",
+      "economy",
+    );
+    await expect(economyPage.locator(".scene-canvas canvas")).toHaveCount(1);
+    await economyPage
+      .getByRole("button", { name: "Goals", exact: true })
+      .click();
+    await expect(
+      economyPage.getByRole("button", { name: "+ Create goal", exact: true }),
+    ).toBeVisible();
+    console.log(
+      "PASS: constrained 2-core device uses lightweight 3D and navigation remains responsive",
+    );
+    await economyContext.close();
     const fallbackContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
       timezoneId: "Asia/Dubai",

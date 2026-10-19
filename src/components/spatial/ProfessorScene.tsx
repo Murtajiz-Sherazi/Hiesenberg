@@ -1,5 +1,11 @@
 "use client";
-import type { BufferGeometry, Material, Group, Mesh } from "three";
+import type {
+  BufferGeometry,
+  Material,
+  Group,
+  Mesh,
+  WebGLRenderTarget,
+} from "three";
 import { useEffect, useRef, useState } from "react";
 import { useSpatialMotion } from "./SpatialShell";
 export type ProfessorState =
@@ -109,23 +115,38 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
       try {
         // Load the one WebGL scene only when the arrival chapter enters the viewport.
         const T = await import("three");
-        const { RoomEnvironment } = await import(
-          "three/addons/environments/RoomEnvironment.js"
-        );
         if (disposed) return;
         const canvas = document.createElement("canvas");
-        if (!canvas.getContext("webgl2", { alpha: true, antialias: true })) {
+        const gl = canvas.getContext("webgl2", {
+          alpha: true,
+          antialias: true,
+          powerPreference: "low-power",
+        });
+        if (!gl) {
           setFallback(true);
           return;
         }
+        const debug = gl.getExtension("WEBGL_debug_renderer_info");
+        const adapter = debug
+          ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+          : "";
+        const economy =
+          mode !== "full" ||
+          navigator.hardwareConcurrency <= 4 ||
+          /swiftshader|llvmpipe|software|microsoft basic/i.test(adapter);
+        element.dataset.quality = economy ? "economy" : "studio";
         const renderer = new T.WebGLRenderer({
           canvas,
+          context: gl,
           alpha: true,
           antialias: true,
           powerPreference: "low-power",
         });
         renderer.setPixelRatio(
-          Math.min(devicePixelRatio, innerWidth < 760 ? 1.25 : 1.75),
+          Math.min(
+            devicePixelRatio,
+            economy ? 1 : innerWidth < 760 ? 1.25 : 1.75,
+          ),
         );
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -137,59 +158,68 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
           renderer.forceContextLoss();
           canvas.remove();
         };
+        let environment: WebGLRenderTarget | undefined;
+        // Studio reflections are reserved for capable hardware; software GPUs
+        // use direct lighting to keep initial shader compilation responsive.
+        if (!economy) {
+          const { RoomEnvironment } = await import(
+            "three/addons/environments/RoomEnvironment.js"
+          );
+          if (disposed) return;
+          const studio = new RoomEnvironment();
+          const pmrem = new T.PMREMGenerator(renderer);
+          environment = pmrem.fromScene(studio, 0.04);
+          studio.dispose();
+          pmrem.dispose();
+        }
         const scene = new T.Scene();
+        scene.environment = environment?.texture || null;
         const camera = new T.PerspectiveCamera(34, 1, 0.1, 100);
         camera.position.set(0, 0.5, 9.8);
         camera.lookAt(0, 0, 0);
-        scene.add(new T.HemisphereLight(0xffedd9, 0x4d2431, 3));
-        const key = new T.DirectionalLight(0xffedd5, 5);
+        scene.add(new T.HemisphereLight(0xffedd9, 0x4d2431, economy ? 1.2 : 3));
+        const key = new T.DirectionalLight(0xffedd5, economy ? 2 : 5);
         key.position.set(-4, 6, 5);
         scene.add(key);
-        const rim = new T.DirectionalLight(0xffffff, 4);
+        const rim = new T.DirectionalLight(0xffffff, economy ? 1.5 : 4);
         rim.position.set(4, 1, -2);
         scene.add(rim);
-        const fill = new T.PointLight(0xc28961, 35, 20);
+        const fill = new T.PointLight(0xc28961, economy ? 8 : 35, 20);
         fill.position.set(0, -2, 4);
         scene.add(fill);
-        const gold = new T.MeshStandardMaterial({
-          color: 0xb69a70,
-          metalness: 0.86,
-          roughness: 0.24,
-        });
-        const dark = new T.MeshStandardMaterial({
-          color: 0x3b2930,
-          metalness: 0.72,
-          roughness: 0.28,
-        });
-        const ivory = new T.MeshStandardMaterial({
-          color: 0xf2e9dc,
-          metalness: 0.35,
-          roughness: 0.22,
-        });
-        const coreMaterial = new T.MeshPhysicalMaterial({
-          color: 0x672b3b,
-          metalness: 0.65,
-          roughness: 0.2,
-          clearcoat: 1,
-          clearcoatRoughness: 0.14,
-        });
-        // A generated studio environment gives metal real reflections without external textures.
-        if (disposed) {
-          renderer.dispose();
-          canvas.remove();
-          return;
-        }
-        const studio = new RoomEnvironment();
-        const pmrem = new T.PMREMGenerator(renderer);
-        const environment = pmrem.fromScene(studio, 0.04);
-        scene.environment = environment.texture;
-        studio.dispose();
-        pmrem.dispose();
+        const material = (
+          color: number,
+          metalness: number,
+          roughness: number,
+        ) =>
+          economy
+            ? new T.MeshPhongMaterial({
+                color,
+                specular: 0x8f7457,
+                shininess: 60,
+              })
+            : new T.MeshStandardMaterial({ color, metalness, roughness });
+        const gold = material(0xb69a70, 0.86, 0.24);
+        const dark = material(0x3b2930, 0.72, 0.28);
+        const ivory = material(0xf2e9dc, 0.35, 0.22);
+        const coreMaterial = economy
+          ? new T.MeshPhongMaterial({
+              color: 0x672b3b,
+              specular: 0xbe8a7c,
+              shininess: 90,
+            })
+          : new T.MeshPhysicalMaterial({
+              color: 0x672b3b,
+              metalness: 0.65,
+              roughness: 0.2,
+              clearcoat: 1,
+              clearcoatRoughness: 0.14,
+            });
         const sculpture = new T.Group();
         scene.add(sculpture);
         sculpture.rotation.set(0.24, -0.3, -0.12);
         const core = new T.Mesh(
-          new T.IcosahedronGeometry(0.67, 4),
+          new T.IcosahedronGeometry(0.67, economy ? 2 : 4),
           coreMaterial,
         );
         sculpture.add(core);
@@ -213,15 +243,27 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
           const radius = 1.36 + i * 0.25;
           group.add(
             new T.Mesh(
-              new T.TorusGeometry(radius, i === 3 ? 0.018 : 0.045, 10, 128),
+              new T.TorusGeometry(
+                radius,
+                i === 3 ? 0.018 : 0.045,
+                economy ? 6 : 10,
+                economy ? 64 : 128,
+              ),
               i === 1 ? dark : gold,
             ),
           );
           group.add(
-            new T.Mesh(new T.TorusGeometry(radius + 0.09, 0.009, 6, 128), gold),
+            new T.Mesh(
+              new T.TorusGeometry(radius + 0.09, 0.009, 6, economy ? 64 : 128),
+              gold,
+            ),
           );
           const electron = new T.Mesh(
-            new T.SphereGeometry(i === 0 ? 0.14 : 0.105, 20, 14),
+            new T.SphereGeometry(
+              i === 0 ? 0.14 : 0.105,
+              economy ? 12 : 20,
+              economy ? 8 : 14,
+            ),
             i % 2 ? ivory : gold,
           );
           electron.position.set(radius, 0, 0);
@@ -452,7 +494,7 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
           });
           geometries.forEach((g) => g.dispose());
           materials.forEach((m) => m.dispose());
-          environment.dispose();
+          environment?.dispose();
           renderer.dispose();
           renderer.forceContextLoss();
           canvas.remove();

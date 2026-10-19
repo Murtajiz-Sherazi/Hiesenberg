@@ -85,3 +85,24 @@ Resume at preview authentication/environment isolation, then run the acceptance 
 - Calendar uses existing saved creation/start/completion timestamps in the browser timezone; it does not reconstruct missing historic timestamps. Reopened tasks whose completion timestamp was cleared do not retain a completion sticker.
 - Pressure slices represent remaining task weight multiplied by (1 + pressure/100). Milestones use the existing accountability engine on their own task subset with their deadline or parent deadline. Empty/completed workloads show an explicit empty state.
 - All 21 unit/security groups pass. Production build passes. Disposable-database Chrome regression passes, including live clock ticking, keyboard chart drill-down, task/research calendar links, scroll activation, existing record editing/completion/chat/report workflows and mobile overflow. No production database writes or schema changes.
+
+
+## Immersive frontend redesign — October 20
+
+Dedicated branch `feature/immersive-3d-rebirth` starts from `766447d`. See `docs/IMMERSIVE_REDESIGN.md` for the audited workflows, references, visual plan, test evidence and limitations. Added Three.js orbital sculpture, local motion/trail settings, spatial chapters and history-aware navigation, self-hosted OFL fonts, redesigned calendar with week/day/timeline and real deadlines/decisions/reports, fast capture, goal gallery, searchable archive and saved-completion exploration. Existing APIs/backends/authentication and production data are unchanged. Local build, 23 test groups, 224 HTTP auth checks and expanded desktop/mobile browser acceptance pass. New preview and remote checks must be verified before handoff. This is not a merge or a claim that the deferred backend V1 mission is complete.
+
+Remote redesign acceptance: source `c2c0291`, Linux run `39332035760` all SUCCESS; Vercel deployment `DuvGtXKffm38FfWoRnPG51GjVEBN` verified Ready with the same source. PR #2 now targets main because read-only remote inspection confirmed the owner's earlier PR #1 merge (`3de287b`). The agent did not merge anything. Stable redesign preview: https://hiesenberg-git-feature-immersive-3d-30c6f4-murtajizali5477-2328.vercel.app/ . Deployed login inspected; live data writes and physical-device acceptance remain for owner review.
+
+## Dark slate palette and edge Professor access — October 20
+
+Implemented the owner's follow-up on the redesign branch: slate #171c23 background, brighter raised surfaces, soft silver text, rose actions and warm gold accents across the workspace/login/calendar/chat/forms. Added an unobtrusive full-width bottom Professor banner: faint at rest, revealed on hover or keyboard focus, opens only on activation, and more visible with a coarse/touch pointer. The rest of the viewport remains click-through. Existing API/AI permissions are unchanged.
+
+Verified production build and full disposable-data browser suite. Added browser checks for slate body/chat backgrounds, banner viewport width, faint/hover/focus states, keyboard opening, and touch discoverability. Desktop, calendar and mobile chat screenshots visually inspected. Audited src/ai/contracts.ts, permissions.ts and actionEngine.ts plus protectedActions.ts: ordinary app record actions may execute without a separate approval prompt; full-goal completion/reopen/hold/resume require Golden Key step-up. No laptop/files/GitHub/Vercel tools or always-on autonomous scheduler are implemented in Professor's runtime.
+
+
+### Production readiness and owner-approved fresh start — October 20, 2026
+
+- Added content deletion to the Professor action allowlist. Each deletion is a proposal only until Golden Key step-up approval; the UI shows affected collection counts and irreversibility. Descendant scope is hashed at proposal time and checked atomically on approval. Changed scope, rejection, expiry and replay cannot delete records. Settings, credentials, approvals and security logs are outside the AI deletion allowlist.
+- Added an explicit operator-only fresh-start script with dry-run counts, snapshot digest, compare-and-swap and verification. It does not change credentials, environment variables or database schema; removes business records, chats, reports, action receipts and research queue, retaining preferences/access configuration and one reset receipt.
+- Live Gemini test used isolated synthetic storage: response, goal creation and deletion proposal passed; no production context sent. Build, 25 unit/security groups, 224 HTTP authentication checks and desktop/mobile browser workflows passed.
+- Owner explicitly approved production deployment and clearing existing test workspace data in chat. Deployment and reset are executed separately after verification.

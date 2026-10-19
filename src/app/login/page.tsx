@@ -1,5 +1,67 @@
 "use client";
-import {useState} from "react";
-export default function Login(){const [key,setKey]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
-async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");try{const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})});if(!r.ok){setError("Golden Key not accepted");return;}location.replace("/");}catch{setError("Connection failed");}finally{setBusy(false);}}
-return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",background:"#30141f",color:"#eee8d8",padding:24}}><form onSubmit={submit} style={{width:"min(100%,420px)",padding:36,border:"1px solid #b89a5d55",borderRadius:20,background:"#572335"}}><h1 style={{letterSpacing:5,fontFamily:"serif",fontSize:32}}>HEISENBERG</h1><p style={{color:"#d5c18a",marginBottom:24}}>OWNER AUTHORIZATION REQUIRED</p><label htmlFor="key">Golden Key</label><input id="key" type="password" autoComplete="off" value={key} onChange={e=>setKey(e.target.value)} required style={{width:"100%",padding:14,margin:"10px 0 20px",background:"#30141f",color:"#eee8d8",border:"1px solid #b99150",borderRadius:8}}/><button disabled={busy} style={{padding:14,width:"100%",background:"#b89a5d",border:0,borderRadius:8,color:"#30141f",fontWeight:700}}>{busy?"AUTHORIZING...":"ENTER"}</button>{error&&<p role="alert" style={{color:"#e6a7a7"}}>{error}</p>}</form></main>}
+import { useState } from "react";
+export default function Login() {
+  const [key, setKey] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key }),
+      });
+      if (!r.ok) {
+        setError("Golden Key not accepted");
+        return;
+      }
+      location.replace("/");
+    } catch {
+      setError("Connection failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="login-stage">
+      <div className="login-statement">
+        <span className="eyebrow">
+          Professor Heisenberg / Private intelligence
+        </span>
+        <h1>
+          A space for
+          <br />
+          <em>what matters.</em>
+        </h1>
+        <p>
+          Your ambitions. Your evidence. Your next meaningful move. Welcome to
+          your personal operating environment.
+        </p>
+      </div>
+      <form className="login-card" onSubmit={submit}>
+        <span className="eyebrow">Owner authorization</span>
+        <h2>Welcome back.</h2>
+        <label htmlFor="key">Golden Key</label>
+        <input
+          id="key"
+          type="password"
+          autoComplete="off"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          required
+        />
+        <button className="button primary" disabled={busy}>
+          {busy ? "Authorizing…" : "Enter your workspace ↗"}
+        </button>
+        {error && <p role="alert">{error}</p>}
+        <small>
+          A private environment. Your existing secure session and records are
+          preserved.
+        </small>
+      </form>
+    </main>
+  );
+}

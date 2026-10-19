@@ -1,6 +1,8 @@
 
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./spatial.css";
+import "./dark.css";
 
 export const metadata: Metadata = {
   title: "Heisenberg | The Art of Execution",
@@ -15,8 +17,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#521f30",
-  colorScheme: "light",
+  themeColor: "#171c23",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({

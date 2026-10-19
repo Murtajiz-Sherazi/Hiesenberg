@@ -53,7 +53,7 @@ export function IntelligenceWorkspace({ view }: { view: "reality" | "reports" | 
     {view === "reports" && <><form className="inline-form" onSubmit={generate}><label>Report month<input type="month" required value={period} onChange={event => setPeriod(event.target.value)} /></label>
       <button disabled={busy} className="button primary">Save report snapshot</button></form>
       {!reports.length && !busy && <p>No saved reports yet. Generate one from recorded data.</p>}
-      {reports.map(report => <article className="panel record" key={report.period}><h3>{report.period}</h3><small>Saved {new Date(report.savedAt).toLocaleString()}</small>
+      {reports.map(report => <article className="panel record" id={`report-${report.period}`} key={report.period}><h3>{report.period}</h3><small>Saved {new Date(report.savedAt).toLocaleString()}</small>
         <p>{report.completedTasks.length} completed tasks · {report.research.length} completed research projects · {report.decisions.length} recorded decisions</p>
         <h4>Completed work</h4><ul>{report.completedTasks.map(task => <li key={task.id}>{task.name}</li>)}</ul>
         <h4>Progress at generation</h4><ul>{report.progressSnapshot.map((goal, index) => <li key={index}>{goal.name}: {goal.progress}%</li>)}</ul>

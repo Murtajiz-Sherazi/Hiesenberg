@@ -281,12 +281,18 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
     if (permission.decision === "deny") {
       result = { action: action.action, alias: action.alias, status: "denied", message: permission.reason };
     } else if (permission.decision === "require_strong_approval" || permission.decision === "require_approval") {
+      const resolvedArgs = resolve(action.args ?? {}, aliases) as Record<string, unknown>;
+      let deletion: Awaited<ReturnType<typeof repository.getDeletionPlan>> | undefined;
+      if (action.action === "delete_data") {
+        try { deletion = await repository.getDeletionPlan(String(resolvedArgs.objectType), String(resolvedArgs.objectId)); }
+        catch (error) { results.push({ action: action.action, status: "failed", message: error instanceof Error ? error.message : "Invalid deletion target." }); continue; }
+      }
       const approval = await service.createApproval({
         type: approvalType(action.action),
         title: `Owner authorization: ${action.action}`,
         description: action.reason ?? `Professor Heisenberg requests authorization to execute ${action.action}.`,
-        proposedChange: JSON.stringify({ ...action, args: resolve(action.args ?? {}, aliases) }),
-        impact: permission.reason,
+        proposedChange: JSON.stringify({ ...action, args: { ...resolvedArgs, ...(deletion ? { scopeDigest: deletion.digest } : {}) } }),
+        impact: deletion ? `Permanently deletes the target and linked content: ${JSON.stringify(deletion.counts)}. A changed scope requires a new approval.` : permission.reason,
         reversible: permission.reversible,
       });
       result = { action: action.action, alias: action.alias, status: "approval_required", approvalId: approval.id, message: "Owner Golden Key authorization is required before this action can execute." };

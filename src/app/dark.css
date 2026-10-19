@@ -1,0 +1,501 @@
+/* Slate after dark: luminous content, soft contrast, no pure-white glare. */
+:root {
+  color-scheme: dark;
+  --ivory: #171c23;
+  --paper: #242c37;
+  --paper-deep: #303b49;
+  --ink: #e6eaf0;
+  --black: #eff2f7;
+  --muted: #b1bdcc;
+  --line: #a9bdd22b;
+  --oxblood: #c8b58e;
+  --oxblood-deep: #1b222d;
+  --oxblood-light: #dfd0b2;
+  --gold: #dfc38e;
+  --gold-light: #ead6af;
+  --gold-dark: #d1b581;
+  --shadow: 0 18px 48px #080b1038;
+}
+html,
+body,
+.app {
+  background: #171c23;
+  color: var(--ink);
+}
+.topbar {
+  background: #171c23f5;
+  border-color: var(--line);
+}
+.brand-text strong,
+.arrival h1,
+.section-heading h2,
+.workspace-divider h2,
+.calendar-day > b,
+.calendar-event > span {
+  color: var(--ink);
+}
+.nav {
+  color: #b1bdcc;
+}
+.nav:hover,
+.nav.active,
+.brand-diamond,
+.eyebrow,
+.text-action,
+.back-link,
+.record-editor summary {
+  color: var(--oxblood);
+}
+.brand-diamond::after {
+  border-color: var(--oxblood);
+}
+.button.primary,
+.calendar-mode button[aria-pressed="true"],
+.workspace-tabs button[aria-pressed="true"] {
+  background: #b9a47c;
+  color: #111820;
+  border-color: #c8b58e;
+}
+.button.primary:hover {
+  background: #d0bd98;
+  color: #111820;
+  box-shadow: 0 8px 24px #070a1040;
+}
+.button.outline,
+.button.secondary,
+.icon-button,
+.calendar-controls button,
+.chapter-trigger,
+.capture-trigger,
+.text-action {
+  color: var(--ink);
+  border-color: #b5c6db4d;
+  background: transparent;
+}
+.button.outline:hover,
+.calendar-controls button:hover,
+.chapter-results button:hover {
+  background: #344152;
+  color: #f1d7b4;
+}
+.panel,
+.modal-card,
+.chapter-menu,
+.motion-settings,
+.professor-panel {
+  background: var(--paper);
+  color: var(--ink);
+}
+.panel p,
+.section-heading p,
+.arrival-copy > p,
+.record > small,
+.record time,
+.page-date strong,
+.page-date small,
+.calendar-heading p,
+.calendar-footnote,
+.calendar-agenda p {
+  color: var(--muted);
+}
+.panel h3,
+.record h3,
+.goal-card h3,
+.goal-detail-top h2,
+.milestone h3,
+.research-report h4 {
+  color: var(--ink);
+}
+.goal-card {
+  background: linear-gradient(125deg, #2c3543, #242c37);
+  border-color: #9eb2cb38;
+  box-shadow: 8px 8px 0 #10161e;
+}
+.goal-card:hover,
+.goal-card:focus-visible {
+  box-shadow: 12px 12px 0 #10161e;
+  border-color: #d1b58180;
+}
+.goal-card > p,
+.goal-card-facts,
+.goal-list-item,
+.task-item,
+.task-item small,
+.task-item span {
+  color: var(--muted);
+}
+.goal-card .eyebrow,
+.task-item strong,
+.goal-list-item strong,
+.goal-card-facts b {
+  color: var(--ink);
+}
+.goal-detail-top {
+  box-shadow: 12px 12px 0 #10161e;
+  border-left-color: #b9a47c;
+}
+.milestone {
+  border-top-color: var(--gold);
+}
+.progress-ring-inner {
+  background: #242c37;
+}
+.progress-ring-inner strong,
+.metric-card strong {
+  color: #f1d4a3;
+}
+.progress-ring-inner small {
+  color: var(--muted);
+}
+.dashboard-grid > .dark-card {
+  background: #2d3742;
+  box-shadow: 12px 12px 0 #10161e;
+  border: 1px solid #a8b7c442;
+  color: var(--ink);
+}
+.dark-card h2,
+.dark-card p {
+  color: var(--ink);
+}
+.gold-button {
+  background: #d7bd8c;
+  color: #141b23;
+}
+.dark-decoration {
+  color: #c9b9950b;
+}
+#workspace-command .metric-card {
+  border-color: var(--line);
+}
+.professor-scene::before {
+  background: radial-gradient(ellipse at 50% 50%, #bc8d6626, transparent 65%);
+}
+.scene-status {
+  background: var(--ivory);
+  color: #d6dfe9;
+}
+.scene-pause,
+.scene-coordinate,
+.scene-coordinate span {
+  color: #c5d0de;
+}
+.state-thinking,
+.state-approval {
+  color: #ead3a3;
+}
+.state-unavailable {
+  color: #e6b49c;
+}
+.pie-legend button,
+.pressure-overview h2 {
+  color: var(--ink);
+}
+.pie-legend button {
+  border-color: var(--line);
+}
+.calendar-stage {
+  background: #222a35;
+  border-color: #93a8c535;
+  box-shadow: 14px 14px 0 #10161e;
+}
+.calendar-year {
+  color: #66768b;
+}
+.calendar-day {
+  background: #252f3c;
+}
+.calendar-blank {
+  background: #1d2530;
+}
+.calendar-day.selected {
+  background: #394458;
+  outline-color: #c8b58e;
+}
+.calendar-day.today > b {
+  background: #c8b58e;
+  color: #171c23;
+}
+.calendar-sticker {
+  background: #b8cbd51a;
+  color: #d2dfe5;
+  border-color: #8fabb8;
+  box-shadow: 2px 3px 0 #11172070;
+}
+.category-research {
+  color: #ead4a9;
+  border-color: #d8bc85;
+  background: #d5bc8719;
+}
+.category-decision {
+  color: #cad9de;
+  border-color: #92aeb8;
+  background: #92aeb814;
+}
+.calendar-event small,
+.calendar-side label,
+.calendar-controls > small,
+.calendar-footnote {
+  color: #b6c4d5;
+}
+.calendar-event:hover,
+.timeline-entry:hover {
+  background: #d0dfed09;
+}
+.calendar-event,
+.calendar-controls,
+.calendar-agenda {
+  border-color: var(--line);
+}
+.calendar-event > span,
+.timeline-entry,
+.timeline-entry:hover strong {
+  color: var(--ink);
+}
+#workspace-research .record {
+  background: #252f3b;
+  box-shadow: 12px 12px 0 #10161e;
+}
+.research-report {
+  background: #1c2530;
+  color: var(--ink);
+}
+#workspace-ideas .record {
+  background: #303747;
+  box-shadow: 6px 6px 0 #10161e;
+}
+#workspace-ideas .record:nth-child(2n) {
+  background: #303b40;
+}
+.decision-options article {
+  background: #1d2530;
+}
+.decision-options h4,
+.decision-options p,
+.decision-evidence dd {
+  color: var(--ink);
+}
+input,
+textarea,
+select,
+.capture-form textarea,
+.chat-form textarea,
+.conversation-search {
+  background: #1a222d;
+  color: #e7edf5;
+  border-color: #b5c6db47;
+  caret-color: #eacb97;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #9caabd;
+  opacity: 1;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #c8b58e;
+}
+.record-editor[open],
+.pattern-explorer,
+.approval-card {
+  background: #242e3b;
+}
+.pattern-track {
+  background: #435065;
+}
+.pattern-track > i {
+  background: #9eb4bd;
+}
+.notice.error {
+  color: #e9c0ab;
+  background: #3d302b;
+  border-color: #af8974;
+}
+.loading-line {
+  background: #344152;
+  color: #ebd3a7;
+}
+.professor-header {
+  background: #151e2a;
+}
+.professor-identity strong {
+  color: #f0d9b4;
+}
+.professor-identity small {
+  color: #bbc8d8;
+}
+.professor-launcher .atom-core {
+  background: #edc994;
+}
+.chat-bubble {
+  background: #344152;
+  color: #e7edf5;
+  box-shadow: none;
+}
+.chat-bubble.user {
+  background: #34434c;
+  color: #e4eaed;
+}
+.chat-bubble.user .chat-role {
+  color: #ead1ad;
+}
+.chat-form,
+.workspace-tabs,
+.thread-controls {
+  background: #202a37;
+  border-color: var(--line);
+}
+.workspace-tabs button,
+.thread-controls button,
+.chat-bubble button,
+.approval-card button {
+  background: #303c4c;
+  color: #dfd0b2;
+  border-color: #b5c5cc55;
+}
+.chat-form button {
+  background: #b9a47c;
+  color: #111820;
+}
+.chat-form button:disabled {
+  background: #535d70;
+  color: #c5cbd5;
+}
+.professor-panel {
+  border-color: #c7af8c52;
+  box-shadow: 0 30px 85px #0009;
+}
+.approval-card pre {
+  background: #17202b;
+  color: #d9e2ed;
+}
+.chapter-menu::backdrop,
+.modal-backdrop {
+  background: #080d16bb;
+}
+.login-stage {
+  background: var(--ivory);
+}
+.login-card {
+  background: #242c37;
+  box-shadow: 16px 16px 0 #10161e;
+}
+.login-statement h1 {
+  color: var(--ink);
+}
+.login-card [role="alert"] {
+  color: #e6b49c;
+}
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-color: #e6c98e;
+}
+::selection {
+  background: #adbdc4;
+  color: #111820;
+}
+/* Only the edge banner catches input; the rest of the viewport stays usable. */
+.professor-dock {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  align-items: center;
+  pointer-events: none;
+  gap: 0;
+  z-index: 110;
+}
+.professor-launcher {
+  pointer-events: auto;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid #dcbb8345;
+  border-radius: 0;
+  padding: 2px 18px;
+  background: linear-gradient(180deg, #1b253044, #263547ef);
+  box-shadow: none;
+  opacity: 0.18;
+  transform: none;
+  transition:
+    opacity 0.22s ease,
+    height 0.22s ease,
+    background 0.22s ease;
+}
+.professor-launcher:hover,
+.professor-launcher:focus-visible,
+.professor-launcher[aria-expanded="true"] {
+  opacity: 1;
+  height: 48px;
+  background: #263447f5;
+  transform: none;
+  box-shadow: 0 -12px 36px #05091030;
+}
+.professor-launcher small {
+  display: none;
+}
+.professor-launcher strong {
+  font: 12px var(--sans);
+  letter-spacing: 0.06em;
+  color: #efd6b0;
+}
+.professor-launcher .heisenberg-atom {
+  width: 24px;
+  height: 24px;
+  transform: scale(0.6);
+}
+.professor-panel,
+.professor-panel.expanded {
+  pointer-events: auto;
+  position: absolute;
+  right: 24px;
+  bottom: 64px;
+}
+@media (max-width: 760px) {
+  .professor-panel,
+  .professor-panel.expanded {
+    right: 12px;
+    bottom: 60px;
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 92px);
+  }
+  .calendar-stage {
+    box-shadow: 7px 7px 0 #10161e;
+  }
+  .goal-detail-top {
+    box-shadow: 7px 7px 0 #10161e;
+  }
+  .professor-launcher {
+    height: 40px;
+    min-height: 40px;
+  }
+  .professor-launcher strong {
+    font-size: 11px;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .professor-launcher {
+    opacity: 0.85;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .professor-launcher {
+    transition: none;
+  }
+}
+.chat-messages {
+  background: #1b2430;
+  color: var(--ink);
+}
+.chat-messages > p {
+  color: var(--muted);
+}

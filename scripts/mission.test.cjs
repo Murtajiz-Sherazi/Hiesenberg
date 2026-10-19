@@ -124,3 +124,57 @@ test('step-up route refuses requests before any protected execution when verific
   const result = await route.POST(new NextRequest('https://example.test/api/approvals/id/decide',{method:'POST',body:JSON.stringify({status:'approved',key:'wrong-test-key'})}),{params:Promise.resolve({approvalId:'id'})});
   assert.equal(result.status,401); assert.equal(executions,0);
 });
+
+
+test('deletion requires approval, binds cascade scope, rejects stale approvals and preserves security', async () => {
+  const { load, service, state } = databaseFixture();
+  const engine = load('src/ai/actionEngine.ts');
+  const { decideProtectedAction } = load('src/application/protectedActions.ts');
+  const goal = await service.createGoal({name:'Delete this'});
+  const keep = await service.createGoal({name:'Keep this'});
+  const [mini] = await engine.executeHeisenbergActions([{action:'create_mini_goal',args:{goalId:goal.id,name:'Child'}}]);
+  const [task] = await engine.executeHeisenbergActions([{action:'create_task',args:{miniGoalId:mini.objectId,name:'Task'}}]);
+  const request = () => engine.executeHeisenbergActions([{action:'delete_data',args:{objectType:'goal',objectId:goal.id}}]);
+  const [first] = await request();
+  assert.equal(first.status,'approval_required');
+  assert.equal(state().data.goals.length,2);
+  await service.updateTask(task.objectId,{name:'Changed after proposal'});
+  await assert.rejects(decideProtectedAction(first.approvalId,'approved'),/scope changed/);
+  assert.equal(state().data.goals.length,2);
+  const [second] = await request();
+  await decideProtectedAction(second.approvalId,'approved');
+  assert.deepEqual(state().data.goals.map(x=>x.id),[keep.id]);
+  assert.equal(state().data.miniGoals.length,0);
+  assert.equal(state().data.tasks.length,0);
+  assert.ok(state().data.auditEvents.length);
+  await assert.rejects(decideProtectedAction(second.approvalId,'approved'));
+  const [forbidden] = await engine.executeHeisenbergActions([{action:'delete_data',args:{objectType:'settings',objectId:'key'}}]);
+  assert.equal(forbidden.status,'failed');
+  const [reject] = await engine.executeHeisenbergActions([{action:'delete_data',args:{objectType:'goal',objectId:keep.id}}]);
+  await decideProtectedAction(reject.approvalId,'rejected');
+  assert.equal(state().data.goals.length,1);
+});
+
+
+test('expired deletion approvals cannot remove data and fresh-start plan removes history but preserves access settings', async () => {
+  const {load,service,repository,state} = databaseFixture();
+  const goal = await service.createGoal({name:'Expiry test'});
+  const [proposal] = await load('src/ai/actionEngine.ts').executeHeisenbergActions([{action:'delete_data',args:{objectType:'goal',objectId:goal.id}}]);
+  const approval = await repository.getApproval(proposal.approvalId);
+  await repository.updateApproval({...approval,expiresAt:'2000-01-01T00:00:00.000Z'});
+  const resolved = await load('src/application/protectedActions.ts').decideProtectedAction(approval.id,'approved');
+  assert.equal(resolved.status,'expired');
+  assert.equal(state().data.goals.length,1);
+  const {plan} = require('./fresh-start.cjs');
+  const source = {goals:[goal],tasks:[{id:'task'}],auditEvents:[{id:'old'}],settings:[
+    {key:'ui.timezone',value:'Asia/Dubai'}, {key:'security.test',value:'keep'},
+    {key:'private.chat.test',value:'old'}, {key:'private.report.test',value:'old'},
+    {key:'private.actions.test',value:'old'}, {key:'private.research.report.test',value:'old'},
+    {key:'private.checkin.test',value:'old'}, {key:'heisenberg.autonomy.jobs',value:'old'},
+  ]};
+  const fresh=plan(source);
+  assert.equal(fresh.goals.length,0);assert.equal(fresh.tasks.length,0);
+  assert.deepEqual(fresh.settings,source.settings.slice(0,2));
+  assert.equal(fresh.auditEvents.length,1);
+  assert.equal(source.goals.length,1);
+});

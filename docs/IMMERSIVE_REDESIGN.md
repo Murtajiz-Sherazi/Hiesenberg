@@ -51,9 +51,18 @@ Local acceptance passed for the implemented stages. Final branch/remote status i
 
 ## Review handoff
 
-This redesign is based on the existing unmerged reliability preview branch, not a production merge. Review the frontend-only delta against `feature/heisenberg-v1-reliability`. Main remains untouched. Never merge main without explicit owner approval.
+The redesign began from the existing reliability preview code. Remote inspection on October 20 confirmed that the owner had already merged PR #1 into production main (`3de287b`). PR #2 now targets current main and still contains only the frontend/assets/test delta. The agent did not merge or change main. Never merge the redesign without explicit owner approval.
 
 
 ### Software-renderer follow-up
 
 The first Linux browser run passed install, all unit/security tests, production build and HTTP auth checks, then exposed a startup stall while the 3D renderer initialized. The scene now detects software adapters, <=4-core devices and reduced/minimal motion: those paths use direct Phong lighting, simpler geometry and DPR <=1, without generated studio reflections. Capable full-motion hardware retains the original studio materials. A browser test forces a 2-core device and verifies lightweight WebGL plus immediate goal navigation. Remote acceptance is checked again after this change.
+
+
+### Verified remote handoff
+
+- Functional source checkpoint: `c2c0291d8c7dbcefef61f56601b4607a53f787e5`. GitHub Linux/Node 24 run `39332035760`, job `118332329914`: all install, unit/security, build, HTTP auth and expanded Chromium browser checks SUCCESS. Economy/software scene reports 9,428 triangles. The headless software runner sampled about 87.5 ms rAF cadence versus about 6.95 ms locally; this is why device fallback/quality controls and physical-device acceptance remain important.
+- Draft review: https://github.com/Murtajiz-Sherazi/Hiesenberg/pull/2 . Base is current main, not the older unmerged PR. No merge performed.
+- Vercel deployment `DuvGtXKffm38FfWoRnPG51GjVEBN`: Ready, Preview, source `c2c0291`, verified directly in the Vercel UI. GitHub combined status did not show this later deployment, so readiness was not inferred from an older status.
+- Review URL: https://hiesenberg-git-feature-immersive-3d-30c6f4-murtajizali5477-2328.vercel.app/ . The deployed Golden Key login was inspected read-only. Sign in normally for owner review; production records were not exercised or changed.
+- Local captures: `artifacts/spatial-desktop.png`, `spatial-mobile.png`, `spatial-calendar-desktop.png`, `spatial-calendar-mobile.png`, `spatial-goal.png`, `spatial-fallback.png`, and `browser-mobile.png` (conversation). Data in these captures is synthetic.

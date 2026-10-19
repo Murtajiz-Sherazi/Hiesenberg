@@ -1,4 +1,5 @@
 export const ACTION_FIELDS: Record<string, string[]> = {
+  delete_data: ["objectType", "objectId"],
   list_goals: [], get_goal: ["goalId"], get_goal_progress: ["goalId"], get_goal_accountability: ["goalId"],
   list_mini_goals: ["goalId"], list_tasks: ["goalId"], list_ideas: [], list_memory: [], list_patterns: [],
   list_pending_approvals: [], list_notifications: [],

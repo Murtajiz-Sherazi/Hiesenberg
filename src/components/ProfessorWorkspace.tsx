@@ -442,6 +442,8 @@ export function ProfessorWorkspace({
                 <article className="approval-card" key={approval.id}>
                   <h3>{approval.title}</h3>
                   <p>{approval.description}</p>
+                  {approval.impact && <p>{approval.impact}</p>}
+                  {approval.reversible === false && <strong>This action cannot be undone.</strong>}
                   <details>
                     <summary>Review exact proposed change</summary>
                     <pre>{approval.proposedChange}</pre>

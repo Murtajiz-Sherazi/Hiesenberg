@@ -37,6 +37,15 @@ export interface HeisenbergTool
 const TOOL_DEFINITIONS: HeisenbergToolDefinition[] =
   [
     {
+      name: "delete_data",
+      description: "Request permanent deletion of a content record and linked descendants. Owner must review the scope and enter their Golden Key. Settings, credentials, approvals and security logs cannot be deleted.",
+      category: "control",
+      parameters: {
+        objectType: "goal | mini_goal | task | proof | activity | commitment | idea | inbox | research | research_finding | research_source | decision | memory | pattern | experiment | notification | intervention | recovery | goal_snapshot",
+        objectId: "exact existing record ID",
+      },
+    },
+    {
       name: "list_goals",
       description:
         "Read the user's goals.",

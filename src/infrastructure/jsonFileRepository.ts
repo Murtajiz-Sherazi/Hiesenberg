@@ -1,3 +1,4 @@
+import { deletionPlan, CONTENT_COLLECTIONS } from "../application/deletionPlan";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import type {
@@ -310,6 +311,21 @@ export class JsonFileRepository
     if (!response.ok) throw new Error(`Cloud write failed (${response.status})`);
     const updated = (await response.json()) as boolean;
     if (updated !== true) throw new StateConflictError();
+  }
+
+  async getDeletionPlan(objectType: string, objectId: string) {
+    const plan = deletionPlan(await this.readDatabase() as unknown as Record<string, unknown>, objectType, objectId);
+    return { digest: plan.digest, counts: plan.counts };
+  }
+
+  async deleteContent(objectType: string, objectId: string, expectedDigest: string) {
+    const database = await this.readDatabase();
+    const state = database as unknown as Record<string, Array<{ id: string }>>;
+    const plan = deletionPlan(state, objectType, objectId);
+    if (plan.digest !== expectedDigest) throw new Error("Deletion scope changed. Request a new approval before deleting.");
+    for (const name of Object.values(CONTENT_COLLECTIONS)) state[name] = state[name].filter(record => !plan.ids.has(record.id));
+    await this.writeDatabase(database);
+    return plan.counts;
   }
 
   private replaceById<T extends { id: string }>(

@@ -117,6 +117,29 @@ async function main() {
       "background-color",
       "rgb(23, 28, 35)",
     );
+    const pinkStyles = await page.evaluate(() => {
+      const found = [];
+      const walk = (rules) => {
+        for (const rule of rules) {
+          if (rule.cssRules) walk(rule.cssRules);
+          if (!rule.style) continue;
+          for (const property of rule.style) {
+            const value = rule.style.getPropertyValue(property);
+            for (const match of value.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)) {
+              const [r, g, b] = match.slice(1).map(Number);
+              const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+              if (delta < 8) continue;
+              let hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+              hue = (hue * 60 + 360) % 360;
+              if (hue >= 280 && hue <= 355) found.push(rule.selectorText + ': ' + property + ': ' + value);
+            }
+          }
+        }
+      };
+      for (const sheet of document.styleSheets) walk(sheet.cssRules);
+      return found;
+    });
+    assert.deepEqual(pinkStyles, [], "No pink or magenta colors in shipped stylesheets");
     await page.mouse.move(400, 200);
     await expect(edgeBanner).toHaveCSS("opacity", "0.18");
     assert.ok(

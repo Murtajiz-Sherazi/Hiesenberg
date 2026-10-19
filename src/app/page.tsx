@@ -1814,7 +1814,7 @@ function Home() {
                       AI provider: <b>{aiState.toUpperCase()}</b>
                     </p>
                     <p>Data: existing Heisenberg backend APIs</p>
-                    <p>Frontend theme: Marble / Oxblood / Gold</p>
+                    <p>Frontend theme: Slate / Champagne / Steel</p>
                     <button
                       className="button outline"
                       onClick={() => void load()}

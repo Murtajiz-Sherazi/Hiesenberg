@@ -16,20 +16,20 @@
   --ivory: #f2e9dc;
   --paper: #faf6f0;
   --paper-deep: #e8dece;
-  --oxblood: #672b3b;
-  --oxblood-deep: #36212a;
-  --oxblood-light: #894658;
+  --oxblood: #3c4b56;
+  --oxblood-deep: #242d33;
+  --oxblood-light: #556b7a;
   --gold: #b69a70;
   --gold-light: #dfc7a4;
   --gold-dark: #7d643e;
-  --black: #211b1b;
-  --ink: #332a29;
+  --black: #1b1f21;
+  --ink: #292f33;
   --muted: #77675e;
-  --line: #332a292b;
+  --line: #292f332b;
   --serif: "DM Serif", Georgia, serif;
   --sans: "DM Sans", Arial, sans-serif;
   --mono: "Cascadia Code", Consolas, monospace;
-  --shadow: 0 16px 45px #332a290c;
+  --shadow: 0 16px 45px #292f330c;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 body {
@@ -174,14 +174,14 @@ textarea:focus-visible {
   padding: 0 5.2%;
   gap: 24px;
   scrollbar-width: thin;
-  scrollbar-color: #672b3b35 transparent;
+  scrollbar-color: #3c4b5635 transparent;
 }
 .navigation::-webkit-scrollbar {
   display: block;
   height: 2px;
 }
 .navigation::-webkit-scrollbar-thumb {
-  background: #672b3b35;
+  background: #3c4b5635;
 }
 .nav {
   color: #6c5b55;
@@ -335,8 +335,8 @@ textarea:focus-visible {
   color: var(--paper);
 }
 .button.primary:hover {
-  background: #4d2030;
-  box-shadow: 0 10px 26px #672b3b22;
+  background: #2d3840;
+  box-shadow: 0 10px 26px #3c4b5622;
   transform: translateY(-2px);
 }
 .arrival-actions .primary {
@@ -511,7 +511,7 @@ textarea:focus-visible {
   color: #79570e;
 }
 .state-unavailable {
-  color: #8e3735;
+  color: #506473;
 }
 .scene-loading {
   height: 590px;
@@ -606,8 +606,8 @@ textarea:focus-visible {
 }
 .notice.error {
   background: #f4e2dc;
-  color: #772b36;
-  border: 1px solid #772b3660;
+  color: #425360;
+  border: 1px solid #42536060;
 }
 .loading-line {
   font: 10px var(--mono);
@@ -673,7 +673,7 @@ textarea:focus-visible {
   color: var(--paper);
 }
 .dark-card p {
-  color: #e4cbd2;
+  color: #d0d9df;
 }
 .dark-card .eyebrow {
   color: var(--gold-light);
@@ -733,7 +733,7 @@ textarea:focus-visible {
   font-size: 12px;
 }
 .progress-ring {
-  box-shadow: 0 10px 18px #332a2915;
+  box-shadow: 0 10px 18px #292f3315;
   transform: rotateX(10deg);
   font-variant-numeric: tabular-nums;
 }
@@ -923,7 +923,7 @@ textarea:focus-visible {
 }
 .pressure-pie {
   max-height: 330px;
-  filter: drop-shadow(0 24px 24px #332a2918);
+  filter: drop-shadow(0 24px 24px #292f3318);
 }
 .pie-legend button {
   padding: 20px 0;
@@ -1076,13 +1076,13 @@ textarea:focus-visible {
 }
 .calendar-sticker {
   font: 10px/1.4 var(--sans);
-  background: #672b3b0c;
+  background: #3c4b560c;
   color: var(--oxblood);
   border-left: 2px solid var(--oxblood);
   border-radius: 2px;
   padding: 6px 5px;
   transform: none;
-  box-shadow: 2px 3px 0 #332a2910;
+  box-shadow: 2px 3px 0 #292f3310;
   transition:
     transform 0.25s var(--ease),
     box-shadow 0.25s;
@@ -1090,7 +1090,7 @@ textarea:focus-visible {
 }
 .calendar-day:hover .calendar-sticker {
   transform: translateY(-2px) rotate(-1deg);
-  box-shadow: 3px 5px 5px #332a2918;
+  box-shadow: 3px 5px 5px #292f3318;
 }
 .category-research {
   border-color: var(--gold-dark);
@@ -1392,7 +1392,7 @@ select:focus {
 }
 .modal-backdrop {
   backdrop-filter: blur(5px);
-  background: #211b1b88;
+  background: #1b1f2188;
 }
 .icon-button {
   border-radius: 3px;
@@ -1431,7 +1431,7 @@ select:focus {
   box-shadow: 16px 16px 0 #b69a7033;
 }
 .chapter-menu::backdrop {
-  background: #211b1b88;
+  background: #1b1f2188;
   backdrop-filter: blur(5px);
 }
 .chapter-menu input {
@@ -1476,7 +1476,7 @@ select:focus {
   padding: 10px 20px 10px 12px;
   border-radius: 3px;
   background: var(--oxblood);
-  border: 1px solid #8c5b65;
+  border: 1px solid #5f7788;
   box-shadow: 5px 5px 0 #c7b59c;
 }
 .professor-launcher:hover {
@@ -1500,7 +1500,7 @@ select:focus {
   border-radius: 5px;
   background: var(--paper);
   border-color: var(--line);
-  box-shadow: 0 30px 90px #211b1b30;
+  box-shadow: 0 30px 90px #1b1f2130;
   animation: chatAppear 0.35s var(--ease);
 }
 .professor-panel.expanded {
@@ -1546,7 +1546,7 @@ select:focus {
   padding: 22px;
   background: #eee4d7;
   border: 0;
-  box-shadow: 3px 3px 0 #332a2909;
+  box-shadow: 3px 3px 0 #292f3309;
   animation: chatAppear 0.3s var(--ease);
   font-size: 14px;
 }
@@ -1676,7 +1676,7 @@ select:focus {
   margin-top: 24px;
 }
 .login-card [role="alert"] {
-  color: #8e3735;
+  color: #506473;
   font-size: 12px;
 }
 /* Motion enhances content; it never gates visibility. */

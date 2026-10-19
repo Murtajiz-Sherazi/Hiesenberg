@@ -229,6 +229,7 @@ export function ProfessorWorkspace({
     <div className="professor-dock">
       {open && (
         <section
+          id="professor-workspace"
           className={`professor-panel ${expanded ? "expanded" : ""}`}
           aria-label="Professor workspace"
         >
@@ -476,6 +477,7 @@ export function ProfessorWorkspace({
         className="professor-launcher"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
+        aria-controls="professor-workspace"
       >
         {icon}
         <span>

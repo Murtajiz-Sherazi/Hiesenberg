@@ -112,6 +112,31 @@ async function main() {
       },
     ]);
     await page.goto(base);
+    const edgeBanner = page.locator(".professor-launcher");
+    await expect(page.locator("body")).toHaveCSS(
+      "background-color",
+      "rgb(23, 28, 35)",
+    );
+    await page.mouse.move(400, 200);
+    await expect(edgeBanner).toHaveCSS("opacity", "0.18");
+    assert.ok(
+      Math.abs((await edgeBanner.boundingBox()).width - 1440) < 2,
+      "Professor banner spans the viewport",
+    );
+    await edgeBanner.hover();
+    await expect(edgeBanner).toHaveCSS("opacity", "1");
+    await edgeBanner.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await page.mouse.move(400, 200);
+    await expect(edgeBanner).toBeFocused();
+    await expect(edgeBanner).toHaveCSS("opacity", "1");
+    await edgeBanner.press("Enter");
+    await expect(page.locator("#professor-workspace")).toBeVisible();
+    await expect(page.locator(".chat-messages")).toHaveCSS(
+      "background-color",
+      "rgb(27, 36, 48)",
+    );
+    await page.getByRole("button", { name: "Close chat", exact: true }).click();
     await page.getByRole("button", { name: "Goals", exact: true }).click();
     await page
       .getByRole("button", { name: "+ Create goal", exact: true })
@@ -656,6 +681,8 @@ async function main() {
     );
     await economyContext.close();
     const fallbackContext = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
       viewport: { width: 390, height: 844 },
       timezoneId: "Asia/Dubai",
       reducedMotion: "reduce",
@@ -675,6 +702,10 @@ async function main() {
     });
     const fallbackPage = await fallbackContext.newPage();
     await fallbackPage.goto(base);
+    await expect(fallbackPage.locator(".professor-launcher")).toHaveCSS(
+      "opacity",
+      "0.85",
+    );
     await expect(fallbackPage.locator(".scene-fallback-note")).toBeVisible();
     await fallbackPage.screenshot({ path: "artifacts/spatial-fallback.png" });
     await fallbackPage

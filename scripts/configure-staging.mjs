@@ -21,11 +21,32 @@ async function hidden(prompt) {
   stdin.on('data',read);
  });
 }
-const serviceKey=await hidden('Paste Heisenberg Staging service_role key (hidden): ');
-if(!/^[A-Za-z0-9_.-]{30,}$/.test(serviceKey)) throw new Error('Invalid key format.');
-const key=await hidden('Choose a NEW staging-only Golden Key, 20+ varied characters (hidden): ');
-if(key.length<20||key.length>128||key.trim()!==key||!/[A-Z]/.test(key)||!/[a-z]/.test(key)||!/[0-9]/.test(key)||!/[\W_]/.test(key)||new Set(key).size<10) throw new Error('Use a strong varied staging key.');
-if(await hidden('Confirm staging Golden Key (hidden): ')!==key) throw new Error('Keys do not match.');
+let serviceKey;
+while (true) {
+ serviceKey=await hidden('Paste Heisenberg Staging service_role key (hidden): ');
+ if(/^[A-Za-z0-9_.-]{30,}$/.test(serviceKey)) break;
+ console.log('Invalid format. Copy the entire staging service_role key without quotes or surrounding spaces. Try again, or press Ctrl+C to cancel.');
+}
+let key;
+console.log('Choose 20-128 characters with uppercase, lowercase, a number, a symbol, and at least 10 different characters. No surrounding spaces.');
+while (true) {
+ key=await hidden('Choose a NEW staging-only Golden Key (hidden): ');
+ const missing=[];
+ if(key.length<20) missing.push('at least 20 characters');
+ if(key.length>128) missing.push('no more than 128 characters');
+ if(key.trim()!==key) missing.push('no spaces at the beginning or end');
+ if(!/[A-Z]/.test(key)) missing.push('an uppercase letter (A-Z)');
+ if(!/[a-z]/.test(key)) missing.push('a lowercase letter (a-z)');
+ if(!/[0-9]/.test(key)) missing.push('a number (0-9)');
+ if(!/[\W_]/.test(key)) missing.push('a symbol, such as ! or #');
+ if(new Set(key).size<10) missing.push('at least 10 different characters');
+ if(missing.length) {
+  console.log('Key needs: '+missing.join('; ')+'. Please try again.');
+  continue;
+ }
+ if(await hidden('Confirm staging Golden Key (hidden): ')===key) break;
+ console.log('Keys did not match. Choose and confirm again.');
+}
 const salt=randomBytes(24).toString('hex');
 const values={
  SUPABASE_URL:'https://poufgjucbzovjtonqtxm.supabase.co',

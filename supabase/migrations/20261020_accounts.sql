@@ -272,4 +272,5 @@ do $$ declare f record; begin
   execute format('grant execute on function %s to service_role',f.signature);
  end loop;
 end $$;
+notify pgrst, 'reload schema';
 commit;

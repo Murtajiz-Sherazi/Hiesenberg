@@ -42,7 +42,7 @@ export default function Login() {
         </p>
       </div>
       <form className="login-card" onSubmit={submit}>
-        <span className="eyebrow">Owner authorization</span>
+        <span className="eyebrow">Private account access</span>
         <h2>Welcome back.</h2>
         <label htmlFor="key">Golden Key</label>
         <input

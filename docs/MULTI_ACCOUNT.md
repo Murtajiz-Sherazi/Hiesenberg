@@ -12,7 +12,7 @@ Golden Keys use random salts and asynchronous scrypt. A separate server-only key
 
 ## Production boundary
 
-This feature is **not authorized for merge or production migration**. Development and tests use synthetic data. Production owner records must not be reset. Before rollout, take an encrypted database backup, rehearse restoration in an isolated staging project, apply the versioned migration twice to staging, compare owner revision/data digests, run database and browser isolation tests, configure server-only secrets in staging, and validate the existing key privately. Do not point a feature preview at production storage.
+The owner has requested deployment and authorized isolated staging setup. Production rollout remains gated by the checks below. Production owner records must not be reset. Before rollout, take an encrypted database backup, rehearse restoration in an isolated staging project, apply the versioned migration twice to staging, compare owner revision/data digests, run database and browser isolation tests, configure server-only secrets in staging, and validate the existing key privately. Do not point a feature preview at production storage.
 
 Supabase's service role bypasses RLS; the new procedures must not rely on RLS alone. Reference: https://supabase.com/docs/guides/database/postgres/row-level-security and https://supabase.com/docs/guides/database/functions.
 
@@ -25,6 +25,7 @@ Supabase's service role bypasses RLS; the new procedures must not rely on RLS al
 | HEISENBERG_KEY_SALT / HEISENBERG_KEY_HASH | Keep the existing owner's values unchanged. They remain the ADMIN-only legacy scrypt verifier. Never ask the owner for plaintext. |
 | HEISENBERG_LOOKUP_SECRET | NEW server-only random secret of at least 32 characters, distinct for staging and production. Stable keyed credential lookup pepper. Back it up securely; replacing it invalidates indexed user-key lookup and requires a planned credential re-registration. No NEXT_PUBLIC prefix. |
 | UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN | Existing server-only pair. Use isolated staging Redis; counters are per IP and credential/account dimension. Fail closed on outage. |
+| HEISENBERG_RATE_LIMIT_BACKEND | Defaults to redis, preserving production configuration. Set postgres for the isolated feature Preview to use its own Supabase database, without paid Redis. Apply 20261020114924_postgres_rate_limit.sql first. Upstash variables are unused in postgres mode; unavailable/invalid database responses fail closed without fallback. |
 | GEMINI_API_KEY / GEMINI_MODEL | Existing server-only provider settings. Demo makes no provider calls. Use staging billing limits for staging smoke tests. |
 | HEISENBERG_SESSION_SECRET | Retained in environment for a possible old-code rollback; new opaque sessions do not use it. Do not delete or change it during this rollout. |
 
@@ -43,7 +44,9 @@ No runtime development bypass or alternate master key is introduced. The adminis
 
 ### Current external gate (October 20, 2026)
 
-Vercel's visible entries assign the same Supabase and Upstash entries to Production and Preview. No branch-specific staging overrides were visible. The owner instructed: **prepare the PR; they will configure isolated staging**. No remote migration, production data reset, key registration or main merge is performed by this feature task. The remote preview is intentionally fail-closed until the migration and new environment secret exist in isolated staging. A successful Vercel build alone is not multi-account acceptance.
+Created the isolated Heisenberg Staging project (poufgjucbzovjtonqtxm) in the owner's selected organization. Only its synthetic legacy baseline was initialized; production data was not copied. Applied the account migration twice: one ADMIN, zero orphan workspaces, all RLS enabled, synthetic owner revision/content unchanged, no anon/authenticated procedure access. The PostgreSQL limiter migration is installed and its service-role smoke test confirms throttling. It uses atomic row locks, fixed windows, bounded expiry cleanup and hashed dimensions. Upstash's one-free-database limit led the owner to select this alternative. Vercel's codex/multi-account-golden-keys Preview branch has HEISENBERG_RATE_LIMIT_BACKEND=postgres; Production has no override and retains Redis.
+
+Remaining: branch-specific staging SUPABASE_URL/service-role credentials, separate lookup secret and synthetic staging owner verifier, hosted account acceptance, and the encrypted production backup/restore rehearsal. Existing Supabase values still target production until those overrides are configured; do not redeploy or authenticate the feature preview against them. No production migration, reset, main merge or deployment has been performed. Local verification after the limiter change: 28 test groups, production build and 232 private API checks passed.
 
 ## Security and behavior details
 

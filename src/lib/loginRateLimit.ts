@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { NextRequest } from "next/server";
+import { accountRPC } from "@/lib/accounts/database";
 
 // Atomic counters shared across instances; rejected attempts do not extend TTL.
 const SCRIPT = `
@@ -17,9 +17,6 @@ return retry
 export async function distributedRetryAfter(request: Request, bucket: string, dimension?: string): Promise<number> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token || new URL(url).protocol !== "https:") {
-    throw new Error("Login rate limiting is not configured");
-  }
   // Vercel overwrites x-forwarded-for. Elsewhere, never trust client headers.
   const ip = process.env.VERCEL === "1"
     ? request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown"
@@ -29,6 +26,19 @@ export async function distributedRetryAfter(request: Request, bucket: string, di
   const limits = [bucket === "login" ? "10" : bucket === "ai" ? "60" : "30"];
   if(bucket==="login"){keys.unshift("heisenberg:login:global");limits.unshift("1000");}
   if (dimension) { keys.push(`heisenberg:${bucket}:dimension:${createHash("sha256").update(dimension).digest("hex")}`); limits.push(bucket === "ai" || bucket === "admin" || bucket === "step-up" ? "30" : "10"); }
+  const backend = process.env.HEISENBERG_RATE_LIMIT_BACKEND || "redis";
+  if (backend === "postgres") {
+    const retry = await accountRPC<unknown>("hb_rate_limit", {
+      p_keys: keys, p_limits: limits.map(Number), p_window_seconds: bucket === "ai" ? 60 : 900,
+    });
+    if (typeof retry !== "number" || !Number.isSafeInteger(retry) || retry < 0) {
+      throw new Error("Invalid rate limit response");
+    }
+    return retry;
+  }
+  if (backend !== "redis" || !url || !token || new URL(url).protocol !== "https:") {
+    throw new Error("Login rate limiting is not configured");
+  }
   const response = await fetch(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },

@@ -16,7 +16,7 @@ function load(file, env = {}, overrides = {}, fetch = async () => { throw Error(
   const module = { exports: {} };
   vm.runInNewContext(output, {
     module, exports: module.exports,
-    require: name => overrides[name] || require(name),
+    require: name => overrides[name] || (name === '@/lib/accounts/database' ? { accountRPC: async () => { throw Error('Unexpected database'); } } : require(name)),
     process: { env }, Buffer, URL, AbortSignal, fetch,
   }, { filename: file });
   return module.exports;

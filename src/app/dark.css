@@ -499,3 +499,35 @@ textarea:focus-visible {
 .chat-messages > p {
   color: var(--muted);
 }
+
+/* Ambient time stays underneath the workspace and never catches input. */
+.app { isolation: isolate; }
+.main { background: transparent; z-index: 1; }
+.ambient-timepiece {
+  position: fixed;
+  width: min(86vw, 1060px);
+  aspect-ratio: 1;
+  left: -18vw;
+  top: 56%;
+  transform: translateY(-50%);
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: .085;
+  color: #b9cad4;
+}
+.ambient-timepiece svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.timepiece-rim { fill: none; stroke: currentColor; stroke-width: .7; }
+.timepiece-mark { stroke: currentColor; stroke-width: 1; }
+.timepiece-mark.major { stroke-width: 1.8; }
+.timepiece-hand { stroke: currentColor; stroke-linecap: round; transform-origin: 300px 300px; transform: rotate(var(--clock-angle)); }
+.timepiece-hour { stroke-width: 3.5; animation-duration: 43200s; }
+.timepiece-minute { stroke-width: 2; animation-duration: 3600s; }
+.timepiece-second { stroke: #c8b58e; stroke-width: 1; animation-duration: 60s; }
+.timepiece-pin { fill: #c8b58e; }
+.ambient-timepiece[data-running="true"] .timepiece-hand { animation-name: timepiece-turn; animation-timing-function: linear; animation-iteration-count: infinite; }
+.ambient-timepiece[data-running="false"] .timepiece-second { display: none; }
+html[data-focus="true"] .ambient-timepiece { opacity: .035; }
+@keyframes timepiece-turn { from { transform: rotate(var(--clock-angle)); } to { transform: rotate(calc(var(--clock-angle) + 360deg)); } }
+@media (max-width: 760px) { .ambient-timepiece { width: 110vw; left: -42vw; opacity: .065; } }
+@media (prefers-reduced-motion: reduce) { .ambient-timepiece .timepiece-hand { animation: none !important; } .timepiece-second { display: none; } }

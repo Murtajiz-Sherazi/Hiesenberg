@@ -112,6 +112,14 @@ async function main() {
       },
     ]);
     await page.goto(base);
+    const clock = page.locator(".ambient-timepiece");
+    await expect(clock).toBeVisible();
+    await expect(clock).toHaveAttribute("aria-hidden", "true");
+    await expect(clock).toHaveCSS("pointer-events", "none");
+    await expect(clock.locator(".timepiece-mark")).toHaveCount(60);
+    await expect(clock.locator(".timepiece-second")).toBeHidden();
+    await expect(clock.locator(".timepiece-minute")).toHaveCSS("animation-name", "none");
+    assert.ok(Number(await clock.evaluate(node => getComputedStyle(node).opacity)) <= 0.1);
     const edgeBanner = page.locator(".professor-launcher");
     await expect(page.locator("body")).toHaveCSS(
       "background-color",
@@ -526,7 +534,12 @@ async function main() {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.getByLabel("Animation intensity")).toHaveValue("reduced");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.getByLabel("Animation intensity").selectOption("full");
+    await expect(clock.locator(".timepiece-second")).toBeVisible();
+    await expect(clock.locator(".timepiece-second")).toHaveCSS("animation-name", "timepiece-turn");
+    const secondAngle = await clock.locator(".timepiece-second").evaluate(node => getComputedStyle(node).transform);
+    await expect.poll(() => clock.locator(".timepiece-second").evaluate(node => getComputedStyle(node).transform)).not.toBe(secondAngle);
     await page.getByLabel("Cursor particle trail").uncheck();
     await page.reload();
     await expect(page.getByLabel("Animation intensity")).toHaveValue("full");
@@ -639,6 +652,8 @@ async function main() {
     });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByLabel("Animation intensity").selectOption("minimal");
+    await expect(clock.locator(".timepiece-second")).toBeHidden();
+    await expect(clock.locator(".timepiece-minute")).toHaveCSS("animation-name", "none");
     await expect(page.locator("html")).toHaveAttribute(
       "data-motion",
       "minimal",

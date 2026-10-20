@@ -1,4 +1,5 @@
 "use client";
+import { AmbientClock } from "@/components/spatial/AmbientClock";
 import { PatternExplorer } from "@/components/spatial/PatternExplorer";
 import { QuickCapture } from "@/components/spatial/QuickCapture";
 import { Arrival } from "@/components/spatial/Arrival";
@@ -150,55 +151,6 @@ async function postJSON(path: string, payload?: unknown) {
   }
 
   return response;
-}
-
-function Clock() {
-  const [now, setNow] = useState<Date | null>(null);
-
-  useEffect(() => {
-    setNow(new Date());
-    const interval = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  const seconds = now ? now.getSeconds() + now.getMilliseconds() / 1000 : 0;
-  const minutes = now ? now.getMinutes() + seconds / 60 : 0;
-  const hours = now ? (now.getHours() % 12) + minutes / 60 : 0;
-
-  return (
-    <div className="ambient-clock" aria-hidden="true">
-      <div className="clock-inner">
-        {Array.from({ length: 60 }, (_, index) => (
-          <span
-            key={index}
-            className={index % 5 === 0 ? "clock-mark major" : "clock-mark"}
-            style={{
-              transform: `rotate(${index * 6}deg)`,
-            }}
-          />
-        ))}
-        <span
-          className="clock-hand hour"
-          style={{
-            transform: `rotate(${hours * 30}deg)`,
-          }}
-        />
-        <span
-          className="clock-hand minute"
-          style={{
-            transform: `rotate(${minutes * 6}deg)`,
-          }}
-        />
-        <span
-          className="clock-hand second"
-          style={{
-            transform: `rotate(${seconds * 6}deg)`,
-          }}
-        />
-        <span className="clock-pin" />
-      </div>
-    </div>
-  );
 }
 
 function Atom({ state = "online" }: { state?: AIState }) {
@@ -824,6 +776,7 @@ function Home() {
 
   return (
     <div className="app">
+      <AmbientClock />
       <SpatialChoreography />
       <a className="skip-link" href="#workspace-command">
         Skip to workspace

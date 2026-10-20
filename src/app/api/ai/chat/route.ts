@@ -1,3 +1,4 @@
+import { withAccount } from "@/lib/accounts/route";
 import { NextResponse } from "next/server";
 import { chatWithProfessorHeisenberg } from "@/ai/openaiClient";
 import { beginMessage, finishMessage } from "@/application/conversations";
@@ -9,7 +10,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 const service = new HeisenbergService(repository);
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   let threadId: string | undefined;
   let requestId: string | undefined;
   let began = false;
@@ -36,3 +37,5 @@ export async function POST(request: Request) {
     return apiError(error);
   }
 }
+
+export const POST = withAccount(POSTHandler);

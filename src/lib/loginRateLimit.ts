@@ -14,7 +14,7 @@ end
 return retry
 `;
 
-export async function loginRetryAfter(request: NextRequest): Promise<number> {
+export async function distributedRetryAfter(request: Request, bucket: string, dimension?: string): Promise<number> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token || new URL(url).protocol !== "https:") {
@@ -25,12 +25,15 @@ export async function loginRetryAfter(request: NextRequest): Promise<number> {
     ? request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown"
     : "local";
   const id = createHash("sha256").update(ip).digest("hex");
+  const keys = [`heisenberg:${bucket}:ip:${id}`];
+  const limits = [bucket === "login" ? "10" : bucket === "ai" ? "60" : "30"];
+  if(bucket==="login"){keys.unshift("heisenberg:login:global");limits.unshift("1000");}
+  if (dimension) { keys.push(`heisenberg:${bucket}:dimension:${createHash("sha256").update(dimension).digest("hex")}`); limits.push(bucket === "ai" || bucket === "admin" || bucket === "step-up" ? "30" : "10"); }
   const response = await fetch(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify([
-      "EVAL", SCRIPT, "2", "heisenberg:login:global", `heisenberg:login:ip:${id}`,
-      "900", "30", "5",
+      "EVAL", SCRIPT, String(keys.length), ...keys, bucket === "ai" ? "60" : "900", ...limits,
     ]),
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
@@ -42,3 +45,5 @@ export async function loginRetryAfter(request: NextRequest): Promise<number> {
   }
   return data.result;
 }
+
+export async function loginRetryAfter(request: Request): Promise<number> { return distributedRetryAfter(request,"login"); }

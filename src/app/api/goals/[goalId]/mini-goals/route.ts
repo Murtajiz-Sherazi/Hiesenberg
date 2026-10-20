@@ -1,3 +1,4 @@
+import { withAccount } from "@/lib/accounts/route";
 import {
   NextRequest,
   NextResponse,
@@ -20,7 +21,7 @@ interface RouteContext {
   }>;
 }
 
-export async function GET(
+async function GETHandler(
   _request: NextRequest,
   context: RouteContext
 ) {
@@ -68,7 +69,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function POSTHandler(
   request: NextRequest,
   context: RouteContext
 ) {
@@ -156,3 +157,6 @@ export async function POST(
     );
   }
 }
+export const GET = withAccount(GETHandler);
+
+export const POST = withAccount(POSTHandler);

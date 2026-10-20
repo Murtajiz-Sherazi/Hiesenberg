@@ -1,4 +1,5 @@
 "use client";
+import { AccountIdentity } from "@/components/AccountIdentity";
 import { AmbientClock } from "@/components/spatial/AmbientClock";
 import { PatternExplorer } from "@/components/spatial/PatternExplorer";
 import { QuickCapture } from "@/components/spatial/QuickCapture";
@@ -1875,8 +1876,8 @@ function Home() {
 
 export default function Workspace() {
   return (
-    <SpatialProvider>
+    <AccountIdentity><SpatialProvider>
       <Home />
-    </SpatialProvider>
+    </SpatialProvider></AccountIdentity>
   );
 }

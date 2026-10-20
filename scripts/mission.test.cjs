@@ -117,6 +117,7 @@ test('step-up route refuses requests before any protected execution when verific
   const { NextRequest, NextResponse } = require('next/server');
   let executions = 0;
   const loader = createLoader({ overrides: {
+    '@/lib/accounts/route': {withAccount:handler=>handler},
     '@/lib/stepUp': {requireStepUp: async()=>NextResponse.json({error:'Owner verification failed'},{status:401})},
     '@/application/protectedActions': {decideProtectedAction:async()=>{executions++;}},
   }});

@@ -11,12 +11,14 @@ const load = createLoader({
     SUPABASE_URL: "https://synthetic.test",
     SUPABASE_SERVICE_ROLE_KEY: "synthetic",
   },
+  overrides: { '@/lib/accounts/context': {requireAccountContext:()=>({account:{id:'owner',account_type:'ADMIN',permissions:[]},sessionId:'synthetic',sessionDigest:'synthetic'}),hasCapability:()=>true} },
   fetch: async (url, options = {}) => {
     const host = new URL(url).hostname;
     if (host === "generativelanguage.googleapis.com")
       return fetch(url, options);
     if (host !== "synthetic.test")
       throw Error("Unexpected network destination");
+    if (url.endsWith("/hb_read_state")) return {ok:true,json:async()=>({revision,data:structuredClone(data)})};
     if (options.method === "POST") {
       const body = JSON.parse(options.body);
       if (body.expected_revision !== revision)

@@ -62,13 +62,15 @@ function extractResponseText(response: GeminiAPIResponse): string {
 function sleep(ms: number) { return new Promise<void>((resolve) => setTimeout(resolve, ms)); }
 
 async function requestGemini(endpoint: string, apiKey: string, body: unknown): Promise<GeminiAPIResponse> {
+  const serialized = JSON.stringify(body);
+  if (Buffer.byteLength(serialized,"utf8")>131072) throw new Error("AI context exceeds the bounded request size. Start a shorter conversation or narrow the selected goal.");
   let lastError = "Gemini request failed.";
   for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt += 1) {
     try {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(body),
+        body: serialized,
         signal: AbortSignal.timeout(15000),
       });
       let data: GeminiAPIResponse = {};

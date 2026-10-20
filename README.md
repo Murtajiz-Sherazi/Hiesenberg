@@ -1,6 +1,6 @@
 # Heisenberg
 
-A private, single-owner operating system for goals, execution, accountability, research and persistent conversations with Professor Heisenberg.
+A private, account-isolated operating system for goals, execution, accountability, research and persistent conversations with Professor Heisenberg.
 
 The stack is Next.js, TypeScript, React, Supabase, Gemini and Redis-backed authentication. Existing personal records are preserved; tests use isolated fixtures.
 
@@ -9,3 +9,5 @@ The stack is Next.js, TypeScript, React, Supabase, Gemini and Redis-backed authe
 - Read `docs/ROUTE_INVENTORY.md` for the source and API map.
 
 Run `npm test` and `npm run build` before submitting changes. Production release requires owner approval; work belongs on feature branches.
+
+The multi-account feature requires the versioned migration and a separate staging environment. Read `docs/MULTI_ACCOUNT.md` before configuring Preview or preparing production rollout. Do not run the old owner-only SQL schema as a rollout migration.

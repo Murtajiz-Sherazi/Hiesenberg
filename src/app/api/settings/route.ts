@@ -1,3 +1,4 @@
+import { withAccount } from "@/lib/accounts/route";
 import {
   NextRequest,
   NextResponse,
@@ -12,7 +13,7 @@ import { repository } from "@/infrastructure/jsonFileRepository";
 
 const service = new HeisenbergService(repository);
 
-export async function GET(
+async function GETHandler(
   request: NextRequest
 ) {
   try {
@@ -63,7 +64,7 @@ export async function GET(
   }
 }
 
-export async function PUT(
+async function PUTHandler(
   request: NextRequest
 ) {
   try {
@@ -145,3 +146,7 @@ export async function PUT(
     );
   }
 }
+
+export const GET = withAccount(GETHandler);
+
+export const PUT = withAccount(PUTHandler);

@@ -1,3 +1,4 @@
+import { hasCapability } from "@/lib/accounts/context";
 import { HeisenbergService } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 
@@ -95,7 +96,7 @@ export async function buildHeisenbergContext(
   options: BuildContextOptions = {}
 ): Promise<HeisenbergAIContext> {
   const allGoals =
-    await service.listGoals();
+    hasCapability("goals.read") ? await service.listGoals() : [];
 
   const selectedGoals =
     options.goalId
@@ -150,7 +151,7 @@ export async function buildHeisenbergContext(
             tasks,
             commitments,
             activities,
-            memories: memories.filter(memory => !memory.neverLearn),
+            memories: hasCapability("memory.read") ? memories.filter(memory => !memory.neverLearn) : [],
           };
         }
       )
@@ -164,12 +165,12 @@ export async function buildHeisenbergContext(
     pendingApprovals,
     notifications,
   ] = await Promise.all([
-    service.listMemories(),
-    service.listPatterns(),
-    service.listInboxItems(),
-    service.listIdeas(),
-    service.listPendingApprovals(),
-    service.listNotifications(),
+    hasCapability("memory.read") ? service.listMemories() : Promise.resolve([]),
+    hasCapability("goals.read") ? service.listPatterns() : Promise.resolve([]),
+    hasCapability("goals.read") ? service.listInboxItems() : Promise.resolve([]),
+    hasCapability("goals.read") ? service.listIdeas() : Promise.resolve([]),
+    hasCapability("professor.actions") ? service.listPendingApprovals() : Promise.resolve([]),
+    hasCapability("goals.read") ? service.listNotifications() : Promise.resolve([]),
   ]);
 
   return {

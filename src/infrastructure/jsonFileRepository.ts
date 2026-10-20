@@ -1,3 +1,5 @@
+import { requireAccountContext } from "@/lib/accounts/context";
+import { accountRPC } from "@/lib/accounts/database";
 import { deletionPlan, CONTENT_COLLECTIONS } from "../application/deletionPlan";
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -240,7 +242,7 @@ export class StateConflictError extends Error {
 export class JsonFileRepository
   implements HeisenbergRepository
 {
-  private readonly transactions = new AsyncLocalStorage<{ database: Database; dirty: boolean }>();
+  private readonly transactions = new AsyncLocalStorage<{ database: Database; dirty: boolean; accountId: string }>();
 
   constructor(_filePath?: string) {
     return new Proxy(this, {
@@ -257,6 +259,7 @@ export class JsonFileRepository
   async runTransaction<T>(operation: () => Promise<T>, savepoint = false): Promise<T> {
     const current = this.transactions.getStore();
     if (current) {
+      if (current.accountId !== requireAccountContext().account.id) throw new Error("Transaction account mismatch.");
       if (!savepoint) return operation();
       const backup = structuredClone(current.database);
       Object.defineProperty(backup, "__revision", { value: (current.database as Database & { __revision?: number }).__revision, enumerable: false });
@@ -265,7 +268,7 @@ export class JsonFileRepository
       catch (error) { current.database = backup; current.dirty = wasDirty; throw error; }
     }
     for (let attempt = 0; attempt < 3; attempt++) {
-      const state = { database: await this.readDatabase(), dirty: false };
+      const state = { database: await this.readDatabase(), dirty: false, accountId: requireAccountContext().account.id };
       const result = await this.transactions.run(state, operation);
       try {
         if (state.dirty) await this.writeDatabase(state.database);
@@ -281,14 +284,9 @@ export class JsonFileRepository
   private async readDatabase(): Promise<Database> {
     const state = this.transactions.getStore();
     if (state) return state.database;
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) throw new Error("Cloud storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
-    const response = await fetch(`${url}/rest/v1/heisenberg_state?account_id=eq.owner&select=revision,data`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store", signal: AbortSignal.timeout(10000)
-    });
-    if (!response.ok) throw new Error(`Cloud read failed (${response.status})`);
-    const rows = (await response.json()) as Array<{revision:number; data:Partial<Database>}>;
+    const context = requireAccountContext();
+    const row = await accountRPC<{revision:number;data:Partial<Database>}>("hb_read_state", {p_session:context.sessionId,p_digest:context.sessionDigest});
+    const rows = row ? [row] : [];
     if (!rows.length) throw new Error("Cloud database is not initialized. Apply supabase/schema.sql.");
     const result = normalizeDatabase(rows[0].data);
     Object.defineProperty(result, "__revision", {value: rows[0].revision, enumerable:false});
@@ -298,18 +296,11 @@ export class JsonFileRepository
   private async writeDatabase(database: Database): Promise<void> {
     const state = this.transactions.getStore();
     if (state) { state.dirty = true; return; }
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) throw new Error("Cloud storage is not configured.");
+    const context = requireAccountContext();
+    if (context.account.account_type === "DEMO") throw new Error("Demo is read-only.");
     const revision = (database as Database & {__revision?:number}).__revision;
     if (typeof revision !== "number") throw new Error("Database revision missing. Refusing unsafe write.");
-    const response = await fetch(`${url}/rest/v1/rpc/heisenberg_compare_and_swap`, {
-      method: "POST",
-      headers: {apikey:key, Authorization:`Bearer ${key}`, "Content-Type":"application/json"},
-      body: JSON.stringify({expected_revision:revision, new_data:database}), cache:"no-store", signal: AbortSignal.timeout(10000)
-    });
-    if (!response.ok) throw new Error(`Cloud write failed (${response.status})`);
-    const updated = (await response.json()) as boolean;
+    const updated = await accountRPC<boolean>("hb_write_state", { p_session:context.sessionId,p_digest:context.sessionDigest,expected_revision:revision,new_data:database });
     if (updated !== true) throw new StateConflictError();
   }
 

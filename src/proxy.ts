@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE_NAME, validSession } from "@/lib/session";
+import { COOKIE_NAME } from "@/lib/session";
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -13,7 +13,7 @@ export function proxy(request: NextRequest) {
   }
   if (path === "/login" || path === "/api/auth/login") return NextResponse.next();
   let authenticated = false;
-  try { authenticated = validSession(request.cookies.get(COOKIE_NAME)?.value); } catch { /* Fail closed on configuration errors. */ }
+  try { authenticated = /^v2\.[a-f0-9-]{36}\.[a-f0-9]{64}$/i.test(request.cookies.get(COOKIE_NAME)?.value || ""); } catch { /* Fail closed on configuration errors. */ }
   if (authenticated) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store");

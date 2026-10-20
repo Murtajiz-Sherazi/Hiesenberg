@@ -1,4 +1,5 @@
 "use client";
+import { useAccount } from "@/components/AccountIdentity";
 import { FormEvent, useEffect, useState } from "react";
 import type { getInsights, saveMonthlyReport } from "@/application/insights";
 import type { Notification, AuditEvent } from "@/domain/entities";
@@ -9,6 +10,7 @@ async function read<T>(path: string, body?: unknown): Promise<T> {
   const data = await response.json(); if (!response.ok) throw new Error(data.error || "Unable to load workspace."); return data;
 }
 export function IntelligenceWorkspace({ view }: { view: "reality" | "reports" | "notifications" | "tasks" | "activity" }) {
+  const account=useAccount();
   const [insights, setInsights] = useState<Insights>();
   const [reports, setReports] = useState<Report[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -22,11 +24,11 @@ export function IntelligenceWorkspace({ view }: { view: "reality" | "reports" | 
       if (view === "reality" || view === "tasks") setInsights(await read<Insights>("/api/insights"));
       if (view === "reports") setReports(await read<Report[]>("/api/reports"));
       if (view === "activity") setActivity(await read<AuditEvent[]>("/api/security/audit"));
-      if (view === "notifications") { await read("/api/check-in", {}); setNotifications(await read<Notification[]>("/api/notifications")); }
+      if (view === "notifications") { if(account && account.account_type!=="DEMO") await read("/api/check-in", {}); setNotifications(await read<Notification[]>("/api/notifications")); }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Workspace unavailable."); }
     finally { setBusy(false); }
   }
-  useEffect(() => { void load(); }, [view]);
+  useEffect(() => { void load(); }, [view, account?.account_type]);
   async function generate(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try { await read("/api/reports", { period }); await load(); }

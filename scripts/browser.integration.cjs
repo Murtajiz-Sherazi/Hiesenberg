@@ -342,6 +342,34 @@ async function main() {
       .locator(".message-content")
       .getByText("First line\nSecond line", { exact: true })
       .waitFor();
+    await page.getByLabel("Attach text file").setInputFiles({name:"notes.md",mimeType:"text/markdown",buffer:Buffer.from("Synthetic attachment")});
+    await expect(composer).toHaveValue(/Synthetic attachment/);
+    const draft=await composer.inputValue();
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent("heisenberg:locked")));
+    await expect(page.getByRole("dialog",{name:"Welcome back."})).toBeVisible();
+    await page.screenshot({path:"artifacts/session-lock.png"});
+    await page.route("**/api/auth/login",route=>route.fulfill({json:{ok:true,accountId:"owner"}}));
+    await page.getByLabel("Golden Key to unlock").fill("synthetic-local-test-key");
+    await page.getByRole("button",{name:"Unlock workspace"}).click();
+    await expect(page.getByRole("dialog",{name:"Welcome back."})).toHaveCount(0);
+    await expect(composer).toHaveValue(draft);
+    await page.unroute("**/api/auth/login");
+    await page.getByLabel("AI response depth").selectOption("fast");
+    await page.route("**/api/ai/chat",async route=>{
+      const request=route.request().postDataJSON();
+      assert.equal(request.mode,"fast");
+      assert.match(request.message,/Synthetic attachment/);
+      const saved=await (await context.request.get(base+"/api/conversations/"+request.threadId)).json();
+      saved.messages=[{id:request.requestId,role:"user",content:request.message,status:"sent",createdAt:new Date().toISOString()},{id:"synthetic-reply",role:"assistant",content:"Synthetic saved reply",status:"sent",createdAt:new Date().toISOString()}];
+      await route.fulfill({json:{thread:saved}});
+    });
+    await page.route("**/api/approvals",route=>route.fulfill({status:503,json:{error:"Synthetic refresh outage"}}));
+    await composer.press("Enter");
+    await expect(page.getByText("Synthetic saved reply",{exact:true})).toBeVisible();
+    await expect(page.getByText(/Your reply is saved/)).toBeVisible();
+    await expect(page.getByRole("button",{name:"Retry saved message"})).toHaveCount(0);
+    await page.unroute("**/api/ai/chat");
+    await page.unroute("**/api/approvals");
     await page.getByRole("button", { name: "Close chat", exact: true }).click();
     await page
       .getByRole("button", { name: "Reality Check", exact: true })
@@ -418,6 +446,8 @@ async function main() {
       },
     });
     assert.equal(memory.status(), 201);
+    // An external API mutation must be refreshed explicitly; navigation no longer reloads the entire dashboard.
+    await page.reload();
     await page.getByRole("button", { name: "Memory", exact: true }).click();
     await page.getByText("Correct this memory", { exact: true }).click();
     await page.getByLabel("Memory content").fill("Corrected browser memory");

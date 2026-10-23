@@ -4,7 +4,7 @@ import { sessionProof, cookieToken } from "@/lib/accounts/sessions";
 import { accountRPC } from "@/lib/accounts/database";
 import { withAccount } from "@/lib/accounts/route";
 async function POSTHandler(request: Request) {
-  const proof = sessionProof(cookieToken(request));
+  const proof = sessionProof(cookieToken(request),request);
   if (proof) await accountRPC("hb_logout", proof);
   const response = NextResponse.json({ ok: true });
   response.cookies.delete(COOKIE_NAME);

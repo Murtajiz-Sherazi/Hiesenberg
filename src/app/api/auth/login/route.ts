@@ -1,6 +1,6 @@
 import { accountRPC } from "@/lib/accounts/database";
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE_NAME } from "@/lib/session";
+import { COOKIE_NAME, SESSION_MAX_SECONDS } from "@/lib/session";
 import { authenticateKey } from "@/lib/accounts/sessions";
 import { lookupDigest } from "@/lib/accounts/goldenKeys";
 import { loginRetryAfter, distributedRetryAfter } from "@/lib/loginRateLimit";
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
         { error: "Too many login attempts. Try again later." },
         { status: 429, headers: { "Retry-After": String(retryKey) } },
       );
-    const result = await authenticateKey(key);
+    const result = await authenticateKey(key,request);
     if (!result) {
       await accountRPC("hb_login_failed",{});
       return NextResponse.json(
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       );
     }
     const response = NextResponse.json(
-      { ok: true },
+      { ok: true, accountId: result.account.id },
       { headers: { "Cache-Control": "no-store" } },
     );
     response.cookies.set(COOKIE_NAME, result.token, {
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
       path: "/",
-      maxAge: 2592000,
+      maxAge: SESSION_MAX_SECONDS,
     });
     return response;
   } catch {

@@ -58,7 +58,7 @@ test('login handles throttling, unavailable limiter, malformed input, wrong key 
   const route = limiter => load('src/app/api/auth/login/route.ts', env, {
     '@/lib/session': session, '@/lib/loginRateLimit': { loginRetryAfter: limiter, distributedRetryAfter:async()=>0 },
     '@/lib/accounts/database':{accountRPC:async()=>true},
-    '@/lib/accounts/sessions':{authenticateKey:async key=>key===goldenKey?{token:'synthetic-session'}:undefined},
+    '@/lib/accounts/sessions':{authenticateKey:async key=>key===goldenKey?{token:'synthetic-session',account:{id:'owner'}}:undefined},
     '@/lib/accounts/goldenKeys':{lookupDigest:()=> 'synthetic'},
   });
   const post = (body) => new NextRequest('https://example.test/api/auth/login', { method: 'POST', body });

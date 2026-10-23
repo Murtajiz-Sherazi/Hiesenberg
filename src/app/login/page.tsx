@@ -18,6 +18,7 @@ export default function Login() {
         setError("Golden Key not accepted");
         return;
       }
+      try{localStorage.setItem("heisenberg:auth",crypto.randomUUID());}catch{}
       location.replace("/");
     } catch {
       setError("Connection failed");

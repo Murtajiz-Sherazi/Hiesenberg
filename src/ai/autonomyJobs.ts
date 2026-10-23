@@ -25,7 +25,7 @@ export async function enqueueResearchJob(input: { researchId: string; title: str
     const jobs = await readJobs();
     const existing = jobs.find(job => job.researchId === input.researchId && (["queued", "running"].includes(job.status) || job.status === "failed" && job.attempts < 3));
     if (existing) return existing;
-    if (jobs.length >= 250) throw new Error("Research queue capacity reached; existing history has been preserved.");
+    if (jobs.filter(job=>job.status==="queued"||job.status==="running"||job.status==="failed"&&job.attempts<3).length >= 250) throw new Error("Research queue capacity reached; existing history has been preserved.");
     const now = new Date().toISOString();
     const job: AutonomousJob = { accountId: requireAccountContext().account.id, id: randomUUID(), type: "web_research", status: "queued", title: input.title,
       researchId: input.researchId, objective: input.objective.slice(0, 4000), createdAt: now, updatedAt: now, attempts: 0 };

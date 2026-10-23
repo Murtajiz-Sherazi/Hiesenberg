@@ -41,6 +41,8 @@ test("real PostgreSQL migration, legacy login, user/demo isolation, revocation, 
     );
     await db.exec(migration);
     await db.exec(migration);
+  await db.exec(fs.readFileSync("supabase/migrations/20261023203523_account_session_expiry.sql","utf8"));
+  await db.exec(fs.readFileSync("supabase/migrations/20261023203523_account_session_expiry.sql","utf8"));
     const owner = (
       await db.query(
         "select revision,data from heisenberg_state where account_id='owner'",
@@ -338,6 +340,13 @@ test("real PostgreSQL migration, legacy login, user/demo isolation, revocation, 
       [expiredProof.p_session],
     );
     assert.equal(await auth.resolveAccount(req(expired.token)), undefined);
+    const sliding=await auth.authenticateKey(rotated);
+    const slidingProof=auth.sessionProof(sliding.token);
+    await db.query("update hb_sessions set expires_at=now()+interval '1 minute' where id=$1",[slidingProof.p_session]);
+    assert.ok(await auth.resolveAccount(req(sliding.token)));
+    assert.ok((await db.query("select expires_at>now()+interval '14 minutes' as renewed from hb_sessions where id=$1",[slidingProof.p_session])).rows[0].renewed);
+    await db.query("update hb_sessions set created_at=now()-interval '9 hours' where id=$1",[slidingProof.p_session]);
+    assert.equal(await auth.resolveAccount(req(sliding.token)),undefined);
     const restricted = await prepare("update", accounts[1], {
       display_name: "User B",
       notes: "No memory or AI writes",

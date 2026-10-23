@@ -4,8 +4,14 @@ import { COOKIE_NAME, verifyGoldenKey } from "@/lib/session";
 import { lookupDigest, matchesCredential } from "./goldenKeys";
 import { accountRPC } from "./database";
 import type { AccountContext } from "./context";
+function boundDigest(token: string, request?: Request) {
+  const ua=request?.headers.get("user-agent") || "unknown";
+  const ip=process.env.VERCEL==="1" ? request?.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown" : "local";
+  return createHash("sha256").update(JSON.stringify([token,ua,ip])).digest("hex");
+}
 export function sessionProof(
   token?: string,
+  request?: Request,
 ): { p_session: string; p_digest: string } | undefined {
   const match = token?.match(
     /^v2\.([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.([a-f0-9]{64})$/i,
@@ -13,7 +19,7 @@ export function sessionProof(
   if (!match) return;
   return {
     p_session: match[1],
-    p_digest: createHash("sha256").update(match[2]).digest("hex"),
+    p_digest: boundDigest(match[2],request),
   };
 }
 export function cookieToken(request: Request) {
@@ -27,14 +33,14 @@ export function cookieToken(request: Request) {
 export async function resolveAccount(
   request: Request,
 ): Promise<AccountContext | undefined> {
-  const proof = sessionProof(cookieToken(request));
+  const proof = sessionProof(cookieToken(request),request);
   if (!proof) return;
   const account = await accountRPC<Account | null>("hb_session", proof);
   return account
     ? { account, sessionId: proof.p_session, sessionDigest: proof.p_digest }
     : undefined;
 }
-export async function authenticateKey(key: string) {
+export async function authenticateKey(key: string,request?: Request) {
   const credential = await accountRPC<{
     id: string;
     account_id: string;
@@ -53,7 +59,7 @@ export async function authenticateKey(key: string) {
     p_legacy: !matches && legacy,
     p_expected_version: matches ? credential!.version : null,
     p_session: id,
-    p_digest: createHash("sha256").update(token).digest("hex"),
+    p_digest: boundDigest(token,request),
   });
   return account ? { account, token: `v2.${id}.${token}` } : undefined;
 }

@@ -16,6 +16,7 @@ async function POSTHandler(request: Request) {
   let began = false;
   try {
     const body = await jsonBody(request);
+    if(body.mode!==undefined&&(typeof body.mode!=="string"||!["fast","balanced","deep"].includes(body.mode))) throw new ValidationError("Invalid response mode.");
     if (typeof body.threadId !== "string" || typeof body.requestId !== "string" || typeof body.message !== "string") throw new ValidationError("Conversation, request ID and message are required.");
     threadId = body.threadId; requestId = body.requestId;
     const { thread, reply } = await beginMessage(threadId, requestId, body.message);
@@ -29,7 +30,7 @@ async function POSTHandler(request: Request) {
       message: previousActions.map((action: { status: string; action: string; message: string }) => `${action.status}: ${action.action} — ${action.message}`).join("\n\n"), actions: previousActions,
     } : await chatWithProfessorHeisenberg({ message: body.message,
       history: thread.messages.filter(message => message.id !== requestId && message.status === "sent").slice(-20),
-      goalId: typeof body.goalId === "string" ? body.goalId : undefined, executionId });
+      goalId: typeof body.goalId === "string" ? body.goalId : undefined, executionId, mode:body.mode as "fast"|"balanced"|"deep"|undefined });
     const updated = await finishMessage(threadId, requestId, result);
     return NextResponse.json({ ...result, thread: updated });
   } catch (error) {

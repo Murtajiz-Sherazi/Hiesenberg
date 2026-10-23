@@ -57,3 +57,5 @@ export async function distributedRetryAfter(request: Request, bucket: string, di
 }
 
 export async function loginRetryAfter(request: Request): Promise<number> { return distributedRetryAfter(request,"login"); }
+
+export async function verificationRetryAfter(request: Request): Promise<number> { return distributedRetryAfter(request,"step-up"); }

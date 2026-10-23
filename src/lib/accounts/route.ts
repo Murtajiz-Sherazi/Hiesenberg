@@ -11,6 +11,7 @@ export function routeCapability(
   const read = method === "GET" || method === "HEAD";
   if (
     path === "/api/account" ||
+    path === "/api/auth/session" ||
     path === "/api/auth/logout" ||
     path.startsWith("/api/admin/")
   )

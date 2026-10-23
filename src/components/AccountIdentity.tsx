@@ -87,7 +87,7 @@ export function AccountIdentity({ children }: { children: ReactNode }) {
               const response = await fetch("/api/auth/logout", {
                 method: "POST",
               });
-              if (response.ok) location.replace("/login");
+              if (response.ok) {try{localStorage.setItem("heisenberg:auth",crypto.randomUUID());}catch{}location.replace("/login");}
             }}
           >
             Sign out

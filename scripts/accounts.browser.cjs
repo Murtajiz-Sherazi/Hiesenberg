@@ -323,6 +323,12 @@ async function main() {
       ).rows[0].revision,
       beforeDemoReset,
     );
+    // A different key used in another tab must remove the previous account's cached UI.
+    staging.clearLimits();
+    await login(admin,newKey);
+    await owner.waitForURL(base+"/");
+    await expect(owner.getByRole("heading",{name:"Admin Control Center."})).toHaveCount(0);
+    await expect(owner.locator(".account-identity").getByText("Uncle",{exact:true})).toBeVisible();
     assert.deepEqual(errors, []);
     console.log(
       `PASS: real PostgreSQL + production HTTP/browser multi-account acceptance; ${paths.length} demo mutation endpoints blocked; legacy admin, chosen user/demo keys, account isolation, CSRF, independent demo sessions, rotation, suspension, reactivation and scoped resets.`,

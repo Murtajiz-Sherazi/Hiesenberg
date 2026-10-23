@@ -32,6 +32,8 @@ exports.createAccountTestServer = async () => {
   await db.exec(
     fs.readFileSync("supabase/migrations/20261020_accounts.sql", "utf8"),
   );
+  await db.exec(fs.readFileSync("supabase/migrations/20261023203523_account_session_expiry.sql","utf8"));
+  await db.exec(fs.readFileSync("supabase/migrations/20261023203523_account_session_expiry.sql","utf8"));
   const sql = async (name, args) => {
     const entries = Object.entries(args);
     if (

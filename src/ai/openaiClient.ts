@@ -1,3 +1,4 @@
+import { requestGemini, GeminiServiceError, type GeminiAPIResponse } from "@/ai/geminiTransport";
 import { PROFESSOR_HEISENBERG_IDENTITY } from "@/ai/identity";
 import { buildHeisenbergContext, serializeHeisenbergContext } from "@/ai/contextBuilder";
 import { serializeHeisenbergTools } from "@/ai/tools";
@@ -24,24 +25,14 @@ export interface HeisenbergChatResponse {
   actions?: HeisenbergActionResult[];
 }
 
-interface GeminiPart { text?: string }
-interface GeminiAPIResponse {
-  candidates?: Array<{ content?: { parts?: GeminiPart[]; role?: string }; finishReason?: string }>;
-  promptFeedback?: { blockReason?: string };
-  error?: { code?: number; message?: string; status?: string };
-}
-
-const MAX_GEMINI_ATTEMPTS = 3;
-const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
-
 function getGeminiAPIKey(): string {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
+  if (!apiKey) throw new GeminiServiceError(503, "The AI provider is not configured. Please contact the administrator.");
   return apiKey;
 }
 
 function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+  return process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
 }
 
 function serializeConversationHistory(history: HeisenbergChatMessage[]): string {
@@ -53,38 +44,10 @@ function extractResponseText(response: GeminiAPIResponse): string {
   const pieces = (response.candidates ?? []).flatMap((candidate) => candidate.content?.parts ?? []).map((part) => part.text?.trim()).filter((item): item is string => Boolean(item));
   const combined = pieces.join("\n").trim();
   if (combined) return combined;
-  if (response.promptFeedback?.blockReason) throw new Error(`Gemini blocked the request: ${response.promptFeedback.blockReason}.`);
+  if (response.promptFeedback?.blockReason) throw new GeminiServiceError(422, "The AI provider blocked this request. Please rephrase your message.");
   const finishReason = response.candidates?.[0]?.finishReason;
-  if (finishReason) throw new Error(`Gemini returned no readable response text. Finish reason: ${finishReason}.`);
-  throw new Error("Gemini returned no readable response text.");
-}
-
-function sleep(ms: number) { return new Promise<void>((resolve) => setTimeout(resolve, ms)); }
-
-async function requestGemini(endpoint: string, apiKey: string, body: unknown): Promise<GeminiAPIResponse> {
-  let lastError = "Gemini request failed.";
-  for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt += 1) {
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15000),
-      });
-      let data: GeminiAPIResponse = {};
-      try { data = await response.json() as GeminiAPIResponse; } catch { /* empty provider body */ }
-      if (response.ok) return data;
-      lastError = data.error?.message ?? `Gemini request failed with HTTP ${response.status}.`;
-      if (!RETRYABLE_STATUS_CODES.has(response.status) || attempt === MAX_GEMINI_ATTEMPTS) throw new Error(lastError);
-      await sleep(1000 * 2 ** (attempt - 1));
-    } catch (error) {
-      if (error instanceof Error && error.message === lastError) throw error;
-      lastError = error instanceof Error ? error.message : "Unknown Gemini network error.";
-      if (attempt === MAX_GEMINI_ATTEMPTS) throw new Error(lastError);
-      await sleep(1000 * 2 ** (attempt - 1));
-    }
-  }
-  throw new Error(lastError);
+  if (finishReason) throw new GeminiServiceError();
+  throw new GeminiServiceError();
 }
 
 function actionProtocol(): string {
@@ -148,8 +111,7 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
     message,
   ].join("\n\n");
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const data = await requestGemini(endpoint, apiKey, {
+  const { data, model: usedModel } = await requestGemini(model, apiKey, {
     generationConfig: { maxOutputTokens: 4096 },
     system_instruction: { parts: [{ text: systemInstruction }] },
     contents: [{ role: "user", parts: [{ text: input }] }],
@@ -164,5 +126,5 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
     : /\bI(?:['’]ve| have)?\s+(?:created|updated|deleted|completed|initiated|approved|scheduled|started|saved)\b/i.test(envelope.message)
       ? "No application action was executed. I need a supported backend action before I can confirm a change."
       : envelope.message || "No application action was executed.";
-  return { message: responseMessage, model, generatedAt: new Date().toISOString(), actions };
+  return { message: responseMessage, model: usedModel, generatedAt: new Date().toISOString(), actions };
 }

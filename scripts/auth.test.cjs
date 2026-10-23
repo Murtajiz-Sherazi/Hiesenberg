@@ -16,7 +16,7 @@ function load(file, env = {}, overrides = {}, fetch = async () => { throw Error(
   const module = { exports: {} };
   vm.runInNewContext(output, {
     module, exports: module.exports,
-    require: name => overrides[name] || require(name),
+    require: name => overrides[name] || (name === '@/lib/accounts/database' ? { accountRPC: async () => { throw Error('Unexpected database'); } } : require(name)),
     process: { env }, Buffer, URL, AbortSignal, fetch,
   }, { filename: file });
   return module.exports;
@@ -45,18 +45,21 @@ test('every private API route rejects absent, forged and expired sessions', () =
     for (const cookie of [undefined, 'owner.9999999999.bad', expired]) {
       assert.equal(proxy(request(path, cookie)).status, 401, path);
     }
-    assert.equal(proxy(request(path, session.createSession())).headers.get('x-middleware-next'), '1');
+    assert.equal(proxy(request(path, ('v2.11111111-1111-4111-8111-111111111111.'+'a'.repeat(64)))).headers.get('x-middleware-next'), '1');
   }
   assert.equal(proxy(request('/')).status, 307);
   assert.equal(proxy(request('/login')).headers.get('x-middleware-next'), '1');
   assert.equal(proxy(new NextRequest('https://example.test/api/auth/login', {method:'POST',headers:{origin:'https://other.test'}})).status,403);
   const broken = load('src/proxy.ts', {}, { '@/lib/session': load('src/lib/session.ts') });
-  assert.equal(broken.proxy(request('/api/goals', session.createSession())).status, 401);
+  assert.equal(broken.proxy(request('/api/goals', 'owner.9999999999.legacy')).status, 401);
 });
 
 test('login handles throttling, unavailable limiter, malformed input, wrong key and secure cookies', async () => {
   const route = limiter => load('src/app/api/auth/login/route.ts', env, {
-    '@/lib/session': session, '@/lib/loginRateLimit': { loginRetryAfter: limiter },
+    '@/lib/session': session, '@/lib/loginRateLimit': { loginRetryAfter: limiter, distributedRetryAfter:async()=>0 },
+    '@/lib/accounts/database':{accountRPC:async()=>true},
+    '@/lib/accounts/sessions':{authenticateKey:async key=>key===goldenKey?{token:'synthetic-session',account:{id:'owner'}}:undefined},
+    '@/lib/accounts/goldenKeys':{lookupDigest:()=> 'synthetic'},
   });
   const post = (body) => new NextRequest('https://example.test/api/auth/login', { method: 'POST', body });
   const blocked = await route(async () => 60).POST(post('{}'));
@@ -86,9 +89,21 @@ test('distributed limiter uses atomic expiring counters and rejects unavailable/
   assert.equal(command[0], 'EVAL');
   assert.match(command[1], /INCR/);
   assert.match(command[1], /EXPIRE/);
-  assert.deepEqual(command.slice(-3), ['900', '1000', '5']);
+  assert.deepEqual(command.slice(-3), ['900', '1000', '10']);
   await assert.rejects(load('src/lib/loginRateLimit.ts').loginRetryAfter(request('/')));
   for (const result of [{ error: 'denied' }, { result: '0' }, { result: -1 }]) {
     await assert.rejects(load('src/lib/loginRateLimit.ts', redisEnv, {}, async () => ({ ok: true, json: async () => result })).loginRetryAfter(request('/')));
   }
+});
+
+
+
+test('all private route exports enter account context; the repository has no owner fallback',()=>{
+  const routes=fs.readdirSync('src/app/api',{recursive:true}).filter(file=>/route\.ts$/.test(file));
+  for(const file of routes){if(file.replaceAll('\\','/').startsWith('auth/login/'))continue;const source=fs.readFileSync('src/app/api/'+file,'utf8');
+    const methods=[...source.matchAll(/export const (GET|POST|PATCH|PUT|DELETE)\s*=\s*withAccount\(/g)];
+    assert.ok(methods.length,file+' must wrap every handler');
+    assert.ok(!/export async function (GET|POST|PATCH|PUT|DELETE)/.test(source),file+' has an unwrapped handler');
+  }
+  const source=fs.readFileSync('src/infrastructure/jsonFileRepository.ts','utf8');assert.ok(!source.includes('account_id=eq.owner'));assert.ok(!source.includes('heisenberg_compare_and_swap'));assert.match(source,/requireAccountContext/);
 });

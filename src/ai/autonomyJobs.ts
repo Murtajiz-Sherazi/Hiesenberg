@@ -1,10 +1,11 @@
+import { requireAccountContext } from "@/lib/accounts/context";
 import { randomUUID } from "node:crypto";
 import { HeisenbergService } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 const service = new HeisenbergService(repository);
 const JOBS_KEY = "heisenberg.autonomy.jobs";
 export type AutonomousJob = {
-  id: string; type: "web_research" | "follow_up";
+  accountId?: string; id: string; type: "web_research" | "follow_up";
   status: "queued" | "running" | "completed" | "failed" | "waiting_for_user";
   title: string; researchId?: string; objective: string; createdAt: string; updatedAt: string;
   attempts: number; lastError?: string; leaseId?: string; nextAttemptAt?: string;
@@ -14,6 +15,8 @@ async function readJobs(): Promise<AutonomousJob[]> {
   if (!setting?.value) return [];
   const jobs: unknown = JSON.parse(setting.value);
   if (!Array.isArray(jobs)) throw new Error("Invalid stored job queue; refusing to replace it.");
+  const accountId=requireAccountContext().account.id;
+  if(jobs.some(job=>job.accountId!==accountId && !(job.accountId===undefined && accountId==="owner")))throw new Error("Research job ownership mismatch.");
   return jobs;
 }
 async function writeJobs(jobs: AutonomousJob[]) { await service.setSetting(JOBS_KEY, JSON.stringify(jobs)); }
@@ -24,7 +27,7 @@ export async function enqueueResearchJob(input: { researchId: string; title: str
     if (existing) return existing;
     if (jobs.filter(job=>job.status==="queued"||job.status==="running"||job.status==="failed"&&job.attempts<3).length >= 250) throw new Error("Research queue capacity reached; existing history has been preserved.");
     const now = new Date().toISOString();
-    const job: AutonomousJob = { id: randomUUID(), type: "web_research", status: "queued", title: input.title,
+    const job: AutonomousJob = { accountId: requireAccountContext().account.id, id: randomUUID(), type: "web_research", status: "queued", title: input.title,
       researchId: input.researchId, objective: input.objective.slice(0, 4000), createdAt: now, updatedAt: now, attempts: 0 };
     jobs.push(job); await writeJobs(jobs); return job;
   });

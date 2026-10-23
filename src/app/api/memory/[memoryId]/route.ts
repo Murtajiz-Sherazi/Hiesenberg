@@ -1,9 +1,10 @@
+import { withAccount } from "@/lib/accounts/route";
 import { NextResponse } from "next/server";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { HeisenbergService, NotFoundError } from "@/application/heisenbergService";
 import { apiError, jsonBody, optionalText } from "@/lib/api";
 const service = new HeisenbergService(repository);
-export async function PATCH(request: Request, context: { params: Promise<{ memoryId: string }> }) {
+async function PATCHHandler(request: Request, context: { params: Promise<{ memoryId: string }> }) {
   try {
     const body = await jsonBody(request);
     const { memoryId } = await context.params;
@@ -18,3 +19,5 @@ export async function PATCH(request: Request, context: { params: Promise<{ memor
     return NextResponse.json(result);
   } catch (error) { return apiError(error); }
 }
+
+export const PATCH = withAccount(PATCHHandler);

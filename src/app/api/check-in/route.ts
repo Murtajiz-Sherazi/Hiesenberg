@@ -1,4 +1,7 @@
+import { withAccount } from "@/lib/accounts/route";
 import { NextResponse } from "next/server";
 import { dailyCheckIn } from "@/application/insights";
 import { apiError } from "@/lib/api";
-export async function POST() { try { return NextResponse.json(await dailyCheckIn()); } catch (error) { return apiError(error); } }
+async function POSTHandler() { try { return NextResponse.json(await dailyCheckIn()); } catch (error) { return apiError(error); } }
+
+export const POST = withAccount(POSTHandler);

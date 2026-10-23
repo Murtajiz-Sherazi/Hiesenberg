@@ -1,9 +1,10 @@
+import { withAccount } from "@/lib/accounts/route";
 import { NextRequest, NextResponse } from "next/server";
 import { decideProtectedAction } from "@/application/protectedActions";
 import { ValidationError } from "@/application/heisenbergService";
 import { apiError, jsonBody, optionalText } from "@/lib/api";
 import { requireStepUp } from "@/lib/stepUp";
-export async function POST(request: NextRequest, context: { params: Promise<{ approvalId: string }> }) {
+async function POSTHandler(request: NextRequest, context: { params: Promise<{ approvalId: string }> }) {
   try {
     const body = await jsonBody(request);
     if (body.status !== "approved" && body.status !== "rejected") throw new ValidationError("Choose approve or reject.");
@@ -13,3 +14,5 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ap
     return NextResponse.json(approval, { status: approval.status === "expired" ? 409 : 200 });
   } catch (error) { return apiError(error); }
 }
+
+export const POST = withAccount(POSTHandler);

@@ -18,6 +18,7 @@ export default function Login() {
         setError("Golden Key not accepted");
         return;
       }
+      try{localStorage.setItem("heisenberg:auth",crypto.randomUUID());}catch{}
       location.replace("/");
     } catch {
       setError("Connection failed");
@@ -42,7 +43,7 @@ export default function Login() {
         </p>
       </div>
       <form className="login-card" onSubmit={submit}>
-        <span className="eyebrow">Owner authorization</span>
+        <span className="eyebrow">Private account access</span>
         <h2>Welcome back.</h2>
         <label htmlFor="key">Golden Key</label>
         <input

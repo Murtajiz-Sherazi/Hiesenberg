@@ -17,3 +17,5 @@ jobs:
       - run: node scripts/auth.integration.cjs
       - run: npx playwright install --with-deps chromium
       - run: node scripts/browser.integration.cjs
+
+      - run: node scripts/accounts.browser.cjs

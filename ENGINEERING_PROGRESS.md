@@ -106,3 +106,12 @@ Verified production build and full disposable-data browser suite. Added browser 
 - Added an explicit operator-only fresh-start script with dry-run counts, snapshot digest, compare-and-swap and verification. It does not change credentials, environment variables or database schema; removes business records, chats, reports, action receipts and research queue, retaining preferences/access configuration and one reset receipt.
 - Live Gemini test used isolated synthetic storage: response, goal creation and deletion proposal passed; no production context sent. Build, 25 unit/security groups, 224 HTTP authentication checks and desktop/mobile browser workflows passed.
 - Owner explicitly approved production deployment and clearing existing test workspace data in chat. Deployment and reset are executed separately after verification.
+
+
+### Multi-account Golden Key foundation — October 20, 2026
+
+Implemented on codex/multi-account-golden-keys, pending owner review and isolated hosted staging. Existing owner state and legacy Golden Key are preserved by the migration; no remote migration or production write was performed. Added normalized account/credential/session/usage/admin-confirmation/audit tables, session-derived database RPC ownership, all-route account context, scoped Professor actions/queues, admin management with fresh key verification and exact scoped reset confirmation, read-only fictional demo with session-local scripted Professor, and independent user workspaces.
+
+Local gates passed: production build; 27 unit/security groups including real embedded PostgreSQL migration/isolation tests; 232 private API HTTP checks; existing desktop/mobile 3D/calendar/clock/chat/evidence regressions; complete real-PostgreSQL multi-account production HTTP/browser acceptance with 57 demo mutation paths refused. New CI runs the multi-account browser suite. Screenshots use synthetic data only.
+
+Vercel currently shows shared Production/Preview Supabase and Redis entries. Owner directed preparation of the PR and will configure isolated staging. Feature Preview must stay fail-closed until isolated database migration and server-only HEISENBERG_LOOKUP_SECRET are configured. No main merge or production deployment is authorized for this task. See docs/MULTI_ACCOUNT.md for schema audit, migration, backup/restore, verification, permissions, quota accounting, environment changes, staged rollout, rollback and limitations.

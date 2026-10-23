@@ -5,6 +5,7 @@ const IDLE_MS=15*60*1000;
 export function SessionGuard() {
  const pathname=usePathname();
  const [locked,setLocked]=useState(false),[key,setKey]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const accountId=useRef<string>(undefined);
  const lockedRef=useRef(false), lastActivity=useRef(Date.now()), input=useRef<HTMLInputElement>(null);
  useEffect(()=>{
   if(pathname==="/login")return;
@@ -15,8 +16,10 @@ export function SessionGuard() {
    if(document.hidden||lockedRef.current||checking)return;
    if(Date.now()-lastActivity.current>=IDLE_MS){lock();void fetch("/api/auth/logout",{method:"POST"}).catch(()=>{});return;}
    checking=true;
-   try{const r=await fetch("/api/auth/session",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(r.status===401)lock();}catch{/* Offline is not an authentication failure. */}finally{checking=false;}
+   try{const r=await fetch("/api/auth/session",{cache:"no-store",signal:AbortSignal.timeout(10000)});if(r.status===401)lock();else if(r.ok){const data=await r.json();accountId.current=data.accountId;}}catch{/* Offline is not an authentication failure. */}finally{checking=false;}
   };
+  const authChange=(event:StorageEvent)=>{if(event.key==="heisenberg:auth"){lock();location.replace("/");}};
+  window.addEventListener("storage",authChange);
   const visibility=()=>{if(!document.hidden)void check();};
   const interval=window.setInterval(()=>{if(Date.now()-lastActivity.current>=IDLE_MS)void check();},20000);
   const heartbeat=window.setInterval(()=>void check(),4*60*1000);
@@ -24,17 +27,17 @@ export function SessionGuard() {
   window.addEventListener("pointerdown",activity,{passive:true});window.addEventListener("keydown",activity);
   document.addEventListener("visibilitychange",visibility);window.addEventListener("online",visibility);
   void check();
-  return()=>{active=false;clearInterval(interval);clearInterval(heartbeat);window.removeEventListener("heisenberg:locked",lock);window.removeEventListener("pointerdown",activity);window.removeEventListener("keydown",activity);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("online",visibility);};
+  return()=>{active=false;window.removeEventListener("storage",authChange);clearInterval(interval);clearInterval(heartbeat);window.removeEventListener("heisenberg:locked",lock);window.removeEventListener("pointerdown",activity);window.removeEventListener("keydown",activity);document.removeEventListener("visibilitychange",visibility);window.removeEventListener("online",visibility);};
  },[pathname]);
  useEffect(()=>{
-  const app=document.querySelector(".app");
-  if(locked){document.body.dataset.locked="true";app?.setAttribute("inert","");input.current?.focus();}
-  else{delete document.body.dataset.locked;app?.removeAttribute("inert");}
-  return()=>{delete document.body.dataset.locked;app?.removeAttribute("inert");};
+  const apps=document.querySelectorAll(".app,.admin-center");
+  if(locked){document.body.dataset.locked="true";apps.forEach(app=>app.setAttribute("inert",""));input.current?.focus();}
+  else{delete document.body.dataset.locked;apps.forEach(app=>app.removeAttribute("inert"));}
+  return()=>{delete document.body.dataset.locked;apps.forEach(app=>app.removeAttribute("inert"));};
  },[locked]);
  async function unlock(event:FormEvent){
   event.preventDefault();if(busy)return;setBusy(true);setError("");const chosen=key;setKey("");
-  try{const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:chosen}),signal:AbortSignal.timeout(15000)});if(!r.ok){const d=await r.json();throw Error(d.error||"Verification failed.");}lastActivity.current=Date.now();lockedRef.current=false;setLocked(false);window.dispatchEvent(new CustomEvent("heisenberg:unlocked"));}
+  try{const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:chosen}),signal:AbortSignal.timeout(15000)});if(!r.ok){const d=await r.json();throw Error(d.error||"Verification failed.");}const data=await r.json();try{localStorage.setItem("heisenberg:auth",crypto.randomUUID());}catch{}if(!accountId.current || data.accountId!==accountId.current){location.assign("/");return;}lastActivity.current=Date.now();lockedRef.current=false;setLocked(false);window.dispatchEvent(new CustomEvent("heisenberg:unlocked"));}
   catch(cause){setError(cause instanceof Error?cause.message:"Verification unavailable. Please retry.");}finally{setBusy(false);}
  }
  if(!locked||pathname==="/login")return null;

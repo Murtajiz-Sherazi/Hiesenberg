@@ -1,9 +1,10 @@
+import { withAccount } from "@/lib/accounts/route";
 import { NextResponse } from "next/server";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { HeisenbergService, NotFoundError, ValidationError } from "@/application/heisenbergService";
 import { apiError, jsonBody } from "@/lib/api";
 const service = new HeisenbergService(repository);
-export async function POST(request: Request, context: { params: Promise<{ ideaId: string }> }) {
+async function POSTHandler(request: Request, context: { params: Promise<{ ideaId: string }> }) {
   try {
     const { ideaId } = await context.params;
     const body = await jsonBody(request);
@@ -23,3 +24,5 @@ export async function POST(request: Request, context: { params: Promise<{ ideaId
     return NextResponse.json(result);
   } catch (error) { return apiError(error); }
 }
+
+export const POST = withAccount(POSTHandler);

@@ -1,4 +1,5 @@
 "use client";
+import { useAccount } from "@/components/AccountIdentity";
 import {
   createContext,
   useContext,
@@ -19,18 +20,22 @@ export function useSpatialMotion() {
   return useContext(MotionContext);
 }
 export function SpatialProvider({ children }: { children: ReactNode }) {
+  const account=useAccount();
+  const storageKey=(name:string)=>`heisenberg.${account?.id}.${name}`;
   const [mode, setMode] = useState<MotionMode>("reduced");
   const [trail, setTrail] = useState(true);
   const manual = useRef(false);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     try {
-      const saved = localStorage.getItem("heisenberg.motion");
+      const storage=account?.account_type==="DEMO"?sessionStorage:localStorage;
+      const saved = account ? storage.getItem(storageKey("motion")) ?? (account.id==="owner"?storage.getItem("heisenberg.motion"):null) : null;
+      manual.current=false;
       if (saved === "full" || saved === "reduced" || saved === "minimal") {
         manual.current = true;
         setMode(saved);
       } else setMode(media.matches ? "reduced" : "full");
-      setTrail(localStorage.getItem("heisenberg.trail") !== "off");
+      setTrail(!account || storage.getItem(storageKey("trail")) !== "off");
     } catch {
       setMode(media.matches ? "reduced" : "full");
     }
@@ -39,7 +44,7 @@ export function SpatialProvider({ children }: { children: ReactNode }) {
     };
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
-  }, []);
+  }, [account?.id]);
   useEffect(() => {
     document.documentElement.dataset.motion = mode;
     return () => {
@@ -50,13 +55,13 @@ export function SpatialProvider({ children }: { children: ReactNode }) {
     manual.current = true;
     setMode(value);
     try {
-      localStorage.setItem("heisenberg.motion", value);
+      if(account)(account.account_type==="DEMO"?sessionStorage:localStorage).setItem(storageKey("motion"), value);
     } catch {}
   }
   function saveTrail(value: boolean) {
     setTrail(value);
     try {
-      localStorage.setItem("heisenberg.trail", value ? "on" : "off");
+      if(account)(account.account_type==="DEMO"?sessionStorage:localStorage).setItem(storageKey("trail"), value ? "on" : "off");
     } catch {}
   }
   return (

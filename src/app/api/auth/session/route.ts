@@ -1,3 +1,6 @@
 import { NextResponse } from "next/server";
-// The proxy validates the session and handles sliding expiry without database work.
-export async function GET() { return NextResponse.json({ authenticated: true },{headers:{"Cache-Control":"private, no-store"}}); }
+import { withAccount } from "@/lib/accounts/route";
+import { requireAccountContext } from "@/lib/accounts/context";
+export const GET=withAccount(async function GET(_request: Request) {
+ return NextResponse.json({authenticated:true,accountId:requireAccountContext().account.id},{headers:{"Cache-Control":"private, no-store"}});
+});

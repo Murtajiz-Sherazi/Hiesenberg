@@ -3,12 +3,13 @@
 const { chromium, expect } = require("@playwright/test");
 const { createServer } = require("node:http");
 const { spawn } = require("node:child_process");
-const { createHmac, createHash, randomBytes } = require("node:crypto");
+const { createHash } = require("node:crypto");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 async function main() {
   fs.mkdirSync("artifacts", { recursive: true });
+  const limits=await require("./account-test-server.cjs").createAccountTestServer();
   let state = { revision: 0, data: {} };
   const database = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -19,7 +20,7 @@ async function main() {
     }
     if (
       req.method === "POST" &&
-      req.url === "/rest/v1/rpc/heisenberg_compare_and_swap"
+      req.url === "/rest/v1/rpc/hb_write_state"
     ) {
       let raw = "";
       for await (const chunk of req) raw += chunk;
@@ -28,8 +29,10 @@ async function main() {
       if (matches)
         state = { revision: state.revision + 1, data: body.new_data };
       res.end(JSON.stringify(matches));
-    } else if (req.url.startsWith("/rest/v1/heisenberg_state?"))
-      res.end(JSON.stringify([state]));
+    } else if (req.url === "/rest/v1/rpc/hb_read_state") res.end(JSON.stringify(state));
+    else if(req.url === "/rest/v1/rpc/hb_session") res.end(JSON.stringify({id:"owner",display_name:"Synthetic Owner",account_type:"ADMIN",status:"active",credential_version:1,permissions:[],usage_limits:{chat:1000,research:50,storage_bytes:50000000,jobs:250,estimated_tokens:10000000}}));
+    else if(req.url === "/rest/v1/rpc/hb_own_usage") res.end("null");
+    else if(req.url === "/rest/v1/rpc/hb_reserve_usage") res.end("{}");
     else {
       res.statusCode = 404;
       res.end("{}");
@@ -58,8 +61,9 @@ async function main() {
         SUPABASE_URL: `http://127.0.0.1:${database.address().port}`,
         SUPABASE_SERVICE_ROLE_KEY: "test-only-service-key",
         GEMINI_API_KEY: "",
-        UPSTASH_REDIS_REST_URL: "",
-        UPSTASH_REDIS_REST_TOKEN: "",
+        UPSTASH_REDIS_REST_URL: limits.env.UPSTASH_REDIS_REST_URL,
+        NODE_EXTRA_CA_CERTS: limits.env.NODE_EXTRA_CA_CERTS,
+        UPSTASH_REDIS_REST_TOKEN: limits.env.UPSTASH_REDIS_REST_TOKEN,
         HEISENBERG_SESSION_SECRET: secret,
         HEISENBERG_KEY_SALT: "",
         HEISENBERG_KEY_HASH: "",
@@ -98,17 +102,10 @@ async function main() {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(base);
     await page.waitForURL("**/login");
-    const now=Math.floor(Date.now()/1000);
-    const agent=await page.evaluate(()=>navigator.userAgent);
-    const fingerprint=createHash("sha256").update(`${agent}\nlocal`).digest("hex");
-    const payload = `owner.${now+900}.${now}.${fingerprint}.${randomBytes(16).toString("hex")}`;
-    const signature = createHmac("sha256", secret)
-      .update(payload)
-      .digest("hex");
     await context.addCookies([
       {
         name: "heisenberg_session",
-        value: `${payload}.${signature}`,
+        value: `v2.11111111-1111-4111-8111-111111111111.${"a".repeat(64)}`,
         url: base,
         httpOnly: true,
         sameSite: "Strict",
@@ -351,7 +348,7 @@ async function main() {
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent("heisenberg:locked")));
     await expect(page.getByRole("dialog",{name:"Welcome back."})).toBeVisible();
     await page.screenshot({path:"artifacts/session-lock.png"});
-    await page.route("**/api/auth/login",route=>route.fulfill({json:{ok:true}}));
+    await page.route("**/api/auth/login",route=>route.fulfill({json:{ok:true,accountId:"owner"}}));
     await page.getByLabel("Golden Key to unlock").fill("synthetic-local-test-key");
     await page.getByRole("button",{name:"Unlock workspace"}).click();
     await expect(page.getByRole("dialog",{name:"Welcome back."})).toHaveCount(0);
@@ -799,7 +796,9 @@ async function main() {
   } finally {
     if (browser) await browser.close();
     child.kill();
+    database.closeAllConnections();
     await new Promise((resolve) => database.close(resolve));
+    await limits.close();
   }
 }
 main().catch((error) => {

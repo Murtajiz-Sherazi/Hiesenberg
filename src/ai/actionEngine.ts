@@ -1,3 +1,5 @@
+import { requireAccountContext, hasCapability } from "@/lib/accounts/context";
+import type { Capability } from "@/domain/accounts";
 import { HeisenbergService, ValidationError } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { evaluateAIActionPermission } from "@/ai/permissions";
@@ -267,6 +269,13 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
     try { validateAction(action); } catch (error) {
       results.push({ action: typeof action?.action === "string" ? action.action : "invalid", status: "denied", message: error instanceof Error ? error.message : "Invalid action." });
       continue;
+    }
+    const context=requireAccountContext();
+    const read=/^(list_|get_)/.test(action.action);
+    const target=String(action.args?.objectType??action.action);
+    const capability: Capability = /memory/.test(target) ? (read?"memory.read":"memory.write") : /research/.test(target) ? (read?"research.read":"research.execute") : /report/.test(target) ? "reports.read" : read?"goals.read":"goals.write";
+    if(context.account.account_type==="DEMO" || /"(?:deadline|targetDate)"\s*:/.test(JSON.stringify(action.args??{})) && !hasCapability("calendar.write") || !hasCapability(capability) || !read && !hasCapability("professor.actions")) {
+      results.push({action:action.action,status:"denied",message:"This account does not have permission for this action."});continue;
     }
     const fingerprint = JSON.stringify([action.action, action.args ?? {}]);
     const previous = seen.get(fingerprint);

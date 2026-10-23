@@ -1,13 +1,21 @@
-import { repository } from "@/infrastructure/jsonFileRepository";
-import { HeisenbergService } from "@/application/heisenbergService";
-const service = new HeisenbergService(repository);
-export class AIBudgetError extends Error { constructor() { super("Daily AI budget reached. Try again tomorrow (UTC)."); } }
+import { accountRPC, AccountDatabaseError } from "@/lib/accounts/database";
+import { requireAccountContext } from "@/lib/accounts/context";
+export class AIBudgetError extends Error {
+  constructor() {
+    super("This account's monthly AI allowance is exhausted (UTC month).");
+  }
+}
 export async function reserveAICall(kind: "chat" | "research") {
-  return repository.runTransaction!(async () => {
-    const key = `private.ai.usage.${new Date().toISOString().slice(0, 10)}.${kind}`;
-    const previous = await service.getSetting(key);
-    const count = previous ? Number(previous.value) : 0;
-    if (!Number.isInteger(count) || count < 0 || count >= (kind === "chat" ? 100 : 10)) throw new AIBudgetError();
-    await service.setSetting(key, String(count + 1));
-  });
+  const context = requireAccountContext();
+  try {
+    return await accountRPC("hb_reserve_usage", {
+      p_session: context.sessionId,
+      p_digest: context.sessionDigest,
+      p_kind: kind,
+    });
+  } catch (error) {
+    if (error instanceof AccountDatabaseError && error.code === "P0002")
+      throw new AIBudgetError();
+    throw error;
+  }
 }

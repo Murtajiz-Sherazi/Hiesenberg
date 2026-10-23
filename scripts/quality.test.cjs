@@ -13,27 +13,14 @@ test('text attachments are explicit, bounded and never silently truncated',()=>{
  assert.throws(()=>appendTextAttachment('','notes.txt','\u0000',1),/readable/);
 });
 
-test('sessions bind browser/trusted IP, reject legacy tokens, renew idle expiry and enforce absolute expiry',()=>{
- const secret='synthetic-security-secret-longer-than-32';
- const load=createLoader({env:{HEISENBERG_SESSION_SECRET:secret,VERCEL:'1'}});
- const auth=load('src/lib/session.ts');
- const client=(ua='test-agent',ip='192.0.2.1')=>({headers:new Headers({'user-agent':ua,'x-forwarded-for':ip})});
- const token=auth.createSession(client());
- assert.ok(auth.validSession(token,client()));
- assert.equal(auth.validSession(token,client('other-agent')),false);
- assert.equal(auth.validSession(token,client('test-agent','192.0.2.2')),false);
- assert.equal(auth.validSession('owner.9999999999.'+'a'.repeat(64),client()),false);
- assert.equal(auth.renewSession(token,client()),undefined);
- const now=Math.floor(Date.now()/1000),fingerprint=createHash('sha256').update('test-agent\n192.0.2.1').digest('hex');
- const signed=(expires,issued)=>{const p=`owner.${expires}.${issued}.${fingerprint}.${'a'.repeat(32)}`;return p+'.'+createHmac('sha256',secret).update(p).digest('hex');};
- const nearing=signed(now+100,now-600),renewed=auth.renewSession(nearing,client());
- assert.ok(auth.validSession(renewed,client()));
- assert.equal(renewed.split('.')[2],nearing.split('.')[2]);
- const absolute=signed(now+20,now-auth.SESSION_MAX_SECONDS+40);
- assert.ok(Number(auth.renewSession(absolute,client()).split('.')[1])<=now+40);
- assert.equal(auth.validSession(signed(now-1,now-500),client()),false);
- assert.equal(auth.validSession(signed(now+800,now-auth.SESSION_MAX_SECONDS-1),client()),false);
- assert.equal(auth.validSession(signed(now+800,now+1000),client()),false);
+test('opaque session proofs bind browser and trusted IP without accepting old signed cookies',()=>{
+ const auth=createLoader({env:{VERCEL:'1'}})('src/lib/accounts/sessions.ts');
+ const token='v2.11111111-1111-4111-8111-111111111111.'+'a'.repeat(64);
+ const client=(agent='test-agent',ip='192.0.2.1')=>({headers:{get:name=>({'user-agent':agent,'x-forwarded-for':ip}[name]||null)}});
+ const proof=auth.sessionProof(token,client());
+ assert.ok(proof);assert.notEqual(proof.p_digest,auth.sessionProof(token,client('other')).p_digest);
+ assert.notEqual(proof.p_digest,auth.sessionProof(token,client('test-agent','192.0.2.2')).p_digest);
+ assert.equal(auth.sessionProof('owner.9999999999.'+'a'.repeat(64)),undefined);
 });
 
 test('in-flight GET coordination never caches settled data or replays mutations',async()=>{
@@ -64,8 +51,8 @@ test('fresh-key verification has a separate distributed bucket from login',async
  const limits=createLoader({env:{UPSTASH_REDIS_REST_URL:'https://redis.test',UPSTASH_REDIS_REST_TOKEN:'synthetic'},fetch:async(_url,options)=>{commands.push(JSON.parse(options.body));return{ok:true,json:async()=>({result:0})};}})('src/lib/loginRateLimit.ts');
  const request={headers:new Headers()};
  await limits.loginRetryAfter(request);await limits.verificationRetryAfter(request);
- assert.match(commands[0][3],/heisenberg:login:global/);assert.match(commands[1][3],/heisenberg:verification:global/);
- assert.equal(commands[0].at(-1),'5');assert.equal(commands[1].at(-1),'30');
+ assert.match(commands[0][3],/heisenberg:login:global/);assert.match(commands[1][3],/heisenberg:step-up:ip/);
+ assert.equal(commands[0].at(-1),'10');assert.equal(commands[1].at(-1),'30');
 });
 
 test('completed research history does not exhaust active queue capacity',async()=>{

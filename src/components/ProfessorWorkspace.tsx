@@ -2,6 +2,8 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import type { ChatMessage, Conversation } from "@/application/conversations";
 import type { ApprovalRequest } from "@/domain/entities";
+import { useAccount } from "@/components/AccountIdentity";
+import { DemoProfessor } from "@/components/DemoProfessor";
 import { fetchJSON } from "@/lib/clientApi";
 import { appendTextAttachment } from "@/lib/textAttachment";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
@@ -10,7 +12,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
  return fetchJSON<T>(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 }
 
-export function ProfessorWorkspace({
+function PersonalProfessorWorkspace({
   icon,
   goalId,
   onChanged,
@@ -464,3 +466,5 @@ export function ProfessorWorkspace({
     </div>
   );
 }
+
+export function ProfessorWorkspace(props: Parameters<typeof PersonalProfessorWorkspace>[0]) { const account=useAccount(); return account?.account_type==="DEMO" ? <DemoProfessor icon={props.icon} /> : <PersonalProfessorWorkspace {...props} />; }

@@ -1,5 +1,6 @@
 "use client";
 import { AmbientClock } from "@/components/spatial/AmbientClock";
+import { fetchJSON } from "@/lib/clientApi";
 import { PatternExplorer } from "@/components/spatial/PatternExplorer";
 import { QuickCapture } from "@/components/spatial/QuickCapture";
 import { Arrival } from "@/components/spatial/Arrival";
@@ -122,35 +123,13 @@ function numeric(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-async function getJSON<T>(path: string, _fallback: T): Promise<T> {
-  const response = await fetch(path, { cache: "no-store" });
-  if (response.status === 401) {
-    window.location.assign("/login");
-    throw new Error("Your session has expired.");
-  }
-  if (!response.ok)
-    throw new Error(
-      `Unable to load data (HTTP ${response.status}). Previously loaded data is preserved.`,
-    );
-  return (await response.json()) as T;
-}
+async function getJSON<T>(path: string, _fallback: T): Promise<T> { return fetchJSON<T>(path); }
 async function postJSON(path: string, payload?: unknown) {
-  const response = await fetch(path, {
+  return fetchJSON(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
   });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(
-      `Request failed (${response.status}): ${detail.slice(0, 150)}`,
-    );
-  }
-
-  return response;
 }
 
 function Atom({ state = "online" }: { state?: AIState }) {
@@ -425,6 +404,8 @@ function Home() {
     void load();
   }, [load]);
 
+  useEffect(()=>{const refresh=()=>{void load();};window.addEventListener("heisenberg:unlocked",refresh);window.addEventListener("online",refresh);return()=>{window.removeEventListener("heisenberg:unlocked",refresh);window.removeEventListener("online",refresh);};},[load]);
+
   const activeGoal = goals.find((goal) => goal.id === selectedGoal);
 
   const allTasks = useMemo(
@@ -480,7 +461,6 @@ function Home() {
     );
   }
   function navigate(next: View) {
-    void load();
     setView(next);
     setVisited((p) => new Set([...p, next]));
     history.pushState(null, "", `#workspace-${next}`);
@@ -522,11 +502,14 @@ function Home() {
     const interrupt = () => {
       scrollIntent.current = 0;
     };
-    window.addEventListener("scroll", update, { passive: true });
+    let frame=0;
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;update();});};
+    window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("wheel", interrupt, { passive: true });
     window.addEventListener("touchstart", interrupt, { passive: true });
     return () => {
-      window.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", schedule);
+      cancelAnimationFrame(frame);
       window.removeEventListener("wheel", interrupt);
       window.removeEventListener("touchstart", interrupt);
     };

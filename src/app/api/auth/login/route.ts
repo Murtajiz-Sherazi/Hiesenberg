@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSession, COOKIE_NAME, verifyGoldenKey } from "@/lib/session";
+import { createSession, COOKIE_NAME, verifyGoldenKey, SESSION_IDLE_SECONDS } from "@/lib/session";
 import { loginRetryAfter } from "@/lib/loginRateLimit";
 export const runtime="nodejs";
 export async function POST(request: NextRequest) {
@@ -17,8 +17,8 @@ export async function POST(request: NextRequest) {
   try { accepted = verifyGoldenKey(key); } catch { return NextResponse.json({error:"Authentication is not configured"},{status:503}); }
   if (!accepted) return NextResponse.json({error:"Invalid credentials"},{status:401});
   let session: string;
-  try { session = createSession(); } catch { return NextResponse.json({error:"Authentication is not configured"},{status:503}); }
+  try { session = createSession(request); } catch { return NextResponse.json({error:"Authentication is not configured"},{status:503}); }
   const response=NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
-  response.cookies.set(COOKIE_NAME,session,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:60*60*24*30});
+  response.cookies.set(COOKIE_NAME,session,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:SESSION_IDLE_SECONDS});
   return response;
 }

@@ -581,10 +581,6 @@ export function serializeHeisenbergTools(): string {
     "",
     "Permission decisions are authoritative and must be respected.",
     "",
-    JSON.stringify(
-      HEISENBERG_TOOLS.filter(tool => Object.hasOwn(ACTION_FIELDS, tool.name)),
-      null,
-      2
-    ),
+    JSON.stringify(HEISENBERG_TOOLS.filter(tool => Object.hasOwn(ACTION_FIELDS, tool.name))),
   ].join("\n");
 }

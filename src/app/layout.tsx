@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./spatial.css";
 import "./dark.css";
+import { SessionGuard } from "@/components/SessionGuard";
 
 export const metadata: Metadata = {
   title: "Heisenberg | The Art of Execution",
@@ -28,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<SessionGuard /></body>
     </html>
   );
 }

@@ -86,7 +86,7 @@ test('distributed limiter uses atomic expiring counters and rejects unavailable/
   assert.equal(command[0], 'EVAL');
   assert.match(command[1], /INCR/);
   assert.match(command[1], /EXPIRE/);
-  assert.deepEqual(command.slice(-3), ['900', '30', '5']);
+  assert.deepEqual(command.slice(-3), ['900', '1000', '5']);
   await assert.rejects(load('src/lib/loginRateLimit.ts').loginRetryAfter(request('/')));
   for (const result of [{ error: 'denied' }, { result: '0' }, { result: -1 }]) {
     await assert.rejects(load('src/lib/loginRateLimit.ts', redisEnv, {}, async () => ({ ok: true, json: async () => result })).loginRetryAfter(request('/')));

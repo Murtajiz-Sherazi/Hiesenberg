@@ -2,16 +2,9 @@ import { HeisenbergService } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { claimNextJob, finishJob, assertJobLease } from "@/ai/autonomyJobs";
 import { reserveAICall } from "@/application/aiBudget";
+import { requestGemini } from "@/ai/geminiTransport";
 
 const service = new HeisenbergService(repository);
-
-type GeminiResearchResponse = {
-  candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
-    groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> };
-  }>;
-  error?: { message?: string };
-};
 
 export async function runOneAutonomyJob(researchId?: string) {
   const job = await claimNextJob(researchId);
@@ -21,7 +14,7 @@ export async function runOneAutonomyJob(researchId?: string) {
     await reserveAICall("research");
     if (job.type !== "web_research" || !job.researchId) throw new Error(`Unsupported autonomy job: ${job.type}`);
     const key = process.env.GEMINI_API_KEY;
-    const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+    const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
     if (!key) throw new Error("GEMINI_API_KEY is not configured.");
 
     // Deliberately isolated from Heisenberg memory/context. Only the research objective leaves the app.
@@ -34,14 +27,7 @@ export async function runOneAutonomyJob(researchId?: string) {
       `OBJECTIVE: ${job.objective}`,
     ].join("\n\n");
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      signal: AbortSignal.timeout(30000),
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 4096 } }),
-    });
-    const data = await response.json() as GeminiResearchResponse;
-    if (!response.ok) throw new Error(data.error?.message ?? `Research provider failed with HTTP ${response.status}.`);
+    const {data} = await requestGemini(model,key,{contents:[{role:"user",parts:[{text:prompt}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:4096}});
 
     const candidate = data.candidates?.[0];
     const memo = (candidate?.content?.parts ?? []).map((part) => part.text ?? "").join("\n").trim();

@@ -16,6 +16,7 @@ export interface HeisenbergChatRequest {
   history?: HeisenbergChatMessage[];
   goalId?: string;
   executionId?: string;
+  mode?: "fast" | "balanced" | "deep";
 }
 
 export interface HeisenbergChatResponse {
@@ -112,7 +113,8 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
   ].join("\n\n");
 
   const { data, model: usedModel } = await requestGemini(model, apiKey, {
-    generationConfig: { maxOutputTokens: 4096 },
+    generationConfig: { maxOutputTokens: 4096,
+      ...(model.startsWith("gemini-3") ? {thinkingConfig:{thinkingLevel:request.mode==="deep"?"high":request.mode==="balanced"?"medium":"low"}} : {}) },
     system_instruction: { parts: [{ text: systemInstruction }] },
     contents: [{ role: "user", parts: [{ text: input }] }],
   });

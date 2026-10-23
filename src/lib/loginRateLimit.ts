@@ -14,7 +14,7 @@ end
 return retry
 `;
 
-export async function loginRetryAfter(request: NextRequest): Promise<number> {
+async function retryAfter(request: NextRequest, bucket: "login" | "verification"): Promise<number> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token || new URL(url).protocol !== "https:") {
@@ -29,8 +29,8 @@ export async function loginRetryAfter(request: NextRequest): Promise<number> {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify([
-      "EVAL", SCRIPT, "2", "heisenberg:login:global", `heisenberg:login:ip:${id}`,
-      "900", "30", "5",
+      "EVAL", SCRIPT, "2", `heisenberg:${bucket}:global`, `heisenberg:${bucket}:ip:${id}`,
+      "900", "1000", bucket === "login" ? "5" : "30",
     ]),
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
@@ -42,3 +42,5 @@ export async function loginRetryAfter(request: NextRequest): Promise<number> {
   }
   return data.result;
 }
+export async function loginRetryAfter(request: NextRequest): Promise<number> { return retryAfter(request,"login"); }
+export async function verificationRetryAfter(request: NextRequest): Promise<number> { return retryAfter(request,"verification"); }

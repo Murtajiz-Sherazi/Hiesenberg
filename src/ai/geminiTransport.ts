@@ -1,5 +1,6 @@
 export interface GeminiAPIResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }>; role?: string }; finishReason?: string }>;
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string }>; role?: string }; finishReason?: string;
+    groundingMetadata?: { groundingChunks?: Array<{web?:{uri?:string;title?:string}}> } }>;
   promptFeedback?: { blockReason?: string };
 }
 

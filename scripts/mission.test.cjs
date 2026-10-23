@@ -69,7 +69,7 @@ test('concurrent research claims grant one lease and stale workers cannot finish
 
 test('failed multi-step AI actions roll back to their savepoint and preserve earlier successful actions', async () => {
   const { load, state } = databaseFixture();
-  state().data.settings = [{id:'jobs',key:'heisenberg.autonomy.jobs',value:JSON.stringify(Array.from({length:250},(_,i)=>({id:String(i),status:'completed',researchId:String(i)}))),updatedAt:''}];
+  state().data.settings = [{id:'jobs',key:'heisenberg.autonomy.jobs',value:JSON.stringify(Array.from({length:250},(_,i)=>({id:String(i),status:'queued',attempts:0,researchId:String(i)}))),updatedAt:''}];
   const { executeHeisenbergActions } = load('src/ai/actionEngine.ts');
   const results = await executeHeisenbergActions([{action:'create_goal',args:{name:'Keep this'}},{action:'create_research_project',args:{title:'Queue full'}}], 'savepoint-test');
   assert.equal(results[0].status, 'executed');

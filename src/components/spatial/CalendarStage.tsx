@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchJSON } from "@/lib/clientApi";
 import {
   buildCalendarEntries,
   calendarDate,
@@ -41,13 +42,12 @@ export function ActivityCalendar({
     let active = true;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
-      void fetch("/api/reports", { cache: "no-store" })
-        .then(async (r) => {
-          if (!r.ok) throw Error("Saved reports are unavailable.");
-          const data = (await r.json()) as Array<{
+      observer.disconnect();
+      void fetchJSON<Array<{
             period: string;
             savedAt: string;
-          }>;
+          }>>("/api/reports")
+        .then((data) => {
           if (active) {
             setError("");
             setReports(

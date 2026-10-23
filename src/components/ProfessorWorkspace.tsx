@@ -2,23 +2,12 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import type { ChatMessage, Conversation } from "@/application/conversations";
 import type { ApprovalRequest } from "@/domain/entities";
+import { fetchJSON } from "@/lib/clientApi";
+import { appendTextAttachment } from "@/lib/textAttachment";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(path, {
-    cache: "no-store",
-    ...(body !== undefined
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : {}),
-  });
-  const data = await response.json();
-  if (!response.ok)
-    throw new Error(data.error || `Request failed (${response.status}).`);
-  return data as T;
+ return fetchJSON<T>(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 }
 
 export function ProfessorWorkspace({
@@ -52,9 +41,14 @@ export function ProfessorWorkspace({
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
+  const refreshVersion=useRef(0);
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [verification, setVerification] = useState("");
   const [assistantName, setAssistantName] = useState("Professor Heisenberg");
+  const [responseMode,setResponseMode]=useState<"fast"|"balanced"|"deep">("fast");
+  const [attaching,setAttaching]=useState(false);
+  const attachment=useRef<HTMLInputElement>(null);
   const locked = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -74,71 +68,45 @@ export function ProfessorWorkspace({
     if (approvals.length && !sending && !error) onState("approval");
   }, [approvals.length, sending, error, onState]);
   async function refresh(id?: string) {
-    setLoading(true);
-    setError("");
+    const version=++refreshVersion.current;
+    setLoading(true);setError("");setWarning("");
     try {
-      const list = await api<typeof threads>("/api/conversations");
-      setThreads(list);
-      if (id || thread?.id || list[0]?.id)
-        setThread(
-          await api<Conversation>(
-            `/api/conversations/${id || thread?.id || list[0].id}`,
-          ),
-        );
-      else {
-        const created = await api<Conversation>("/api/conversations", {});
-        setThread(created);
-        setThreads([created]);
-      }
-      setApprovals(await api<ApprovalRequest[]>("/api/approvals"));
-      const preferences =
-        await api<Array<{ key: string; value: string }>>("/api/settings");
-      const displayName = preferences.find(
-        (item) => item.key === "ui.professor.name",
-      )?.value;
-      if (displayName) {
-        try {
-          setAssistantName(String(JSON.parse(displayName)).slice(0, 60));
-        } catch {
-          setAssistantName(displayName.slice(0, 60));
-        }
-      }
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to load workspace.",
-      );
-    } finally {
-      setLoading(false);
-    }
+      const [list,pending,prefs]=await Promise.all([
+        api<typeof threads>("/api/conversations"),
+        api<ApprovalRequest[]>("/api/approvals").catch(()=>undefined),
+        api<Array<{key:string;value:string}>>("/api/settings").catch(()=>undefined),
+      ]);
+      if(version!==refreshVersion.current)return;
+      const selected=id||thread?.id||list[0]?.id;
+      const next=selected?await api<Conversation>(`/api/conversations/${selected}`):await api<Conversation>("/api/conversations",{});
+      if(version!==refreshVersion.current)return;
+      setThread(next);setThreads(list.length?list:[next]);
+      if(pending)setApprovals(pending);
+      if(!pending||!prefs)setWarning("Your conversation is available. Some preferences or approval details could not refresh.");
+      const displayName=prefs?.find(item=>item.key==="ui.professor.name")?.value;
+      if(displayName){try{setAssistantName(String(JSON.parse(displayName)).slice(0,60));}catch{setAssistantName(displayName.slice(0,60));}}
+    } catch(cause){if(version===refreshVersion.current)setError(cause instanceof Error?cause.message:"Unable to load workspace.");}
+    finally{if(version===refreshVersion.current)setLoading(false);}
   }
   useEffect(() => {
-    if (open) void refresh();
+    if (open && !locked.current) void refresh();
   }, [open]); // Load only on explicit workspace open.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [thread?.messages.length, sending]);
 
   async function newThread() {
-    if (locked.current || loading) return;
-    try {
-      const created = await api<Conversation>("/api/conversations", {});
-      setThread(created);
-      setThreads((current) => [created, ...current]);
-      setSearch("");
-      setError("");
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Unable to create conversation.",
-      );
-    }
+    if(locked.current||loading||attaching)return;
+    locked.current=true;setLoading(true);
+    try{const created=await api<Conversation>("/api/conversations",{});setThread(created);setThreads(current=>[created,...current]);setSearch("");setError("");setWarning("");}
+    catch(cause){setError(cause instanceof Error?cause.message:"Unable to create conversation.");}
+    finally{locked.current=false;setLoading(false);}
   }
   async function send(content: string, id = crypto.randomUUID()) {
-    if (!thread || !content.trim() || locked.current) return;
+    if (!thread || !content.trim() || locked.current || attaching) return;
     locked.current = true;
     setSending(true);
-    setError("");
+    setError("");setWarning("");
     onState("thinking");
     const currentId = thread.id;
     const optimistic: ChatMessage = {
@@ -167,11 +135,12 @@ export function ProfessorWorkspace({
         requestId: id,
         message: content,
         goalId,
+        mode:responseMode,
       });
       setThread(result.thread);
       onState("online");
-      setApprovals(await api<ApprovalRequest[]>("/api/approvals"));
-      await onChanged();
+      setThreads(current=>current.map(item=>item.id===result.thread.id?{id:item.id,title:result.thread.title}:item));
+      void Promise.allSettled([api<ApprovalRequest[]>("/api/approvals").then(setApprovals),onChanged()]).then(results=>{if(results.some(item=>item.status==="rejected"))setWarning("Your reply is saved. Some workspace details could not refresh; use Reload saved workspace to retry.");});
     } catch (cause) {
       onState("unavailable");
       setError(
@@ -213,8 +182,8 @@ export function ProfessorWorkspace({
         key: verification,
       });
       await refresh();
-      await onChanged();
       onState("online");
+      try { await onChanged(); } catch { setWarning("Your approval was saved. Some workspace details could not refresh."); }
     } catch (cause) {
       onState("unavailable");
       setError(cause instanceof Error ? cause.message : "Approval failed.");
@@ -274,7 +243,7 @@ export function ProfessorWorkspace({
             <button
               onClick={() => {
                 setTab("approvals");
-                void refresh();
+                if(!locked.current)void refresh();
               }}
               aria-pressed={tab === "approvals"}
             >
@@ -282,7 +251,7 @@ export function ProfessorWorkspace({
             </button>
             <button
               onClick={() => void refresh()}
-              disabled={sending || loading}
+              disabled={sending || loading || attaching}
               aria-label="Reload saved workspace"
             >
               ↻
@@ -293,13 +262,15 @@ export function ProfessorWorkspace({
               {error}
             </div>
           )}
+          {warning && <p className="notice" role="status">{warning}</p>}
           {tab === "chat" ? (
             <>
               <div className="thread-controls">
+                <label className="response-mode">Response depth<select aria-label="AI response depth" value={responseMode} disabled={sending} onChange={event=>setResponseMode(event.target.value as "fast"|"balanced"|"deep")}><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="deep">Deep reasoning</option></select></label>
                 <select
                   aria-label="Conversation"
                   value={thread?.id || ""}
-                  disabled={sending || loading}
+                  disabled={sending || loading || attaching}
                   onChange={(event) => {
                     setSearch("");
                     void refresh(event.target.value);
@@ -313,7 +284,7 @@ export function ProfessorWorkspace({
                 </select>
                 <button
                   onClick={() => void newThread()}
-                  disabled={sending || loading}
+                  disabled={sending || loading || attaching}
                 >
                   New
                 </button>
@@ -389,10 +360,12 @@ export function ProfessorWorkspace({
                 <div ref={end} />
               </div>
               <form className="chat-form" onSubmit={submit}>
+                <div className="chat-tools"><button type="button" className="attach-text" disabled={sending||loading||attaching} onClick={()=>attachment.current?.click()}>{attaching?"Reading text…":"＋ Attach text"}</button><span>TXT · MD · CSV · JSON. Included in your next message.</span><input ref={attachment} type="file" accept=".txt,.md,.csv,.json" aria-label="Attach text file" hidden onChange={async event=>{const file=event.target.files?.[0];event.target.value="";if(!file)return;setAttaching(true);setError("");try{if(file.size>65536)throw Error("Choose a text file smaller than 64 KB.");const text=await file.text();setInput(appendTextAttachment(input,file.name,text,file.size));composer.current?.focus();}catch(cause){setError(cause instanceof Error?cause.message:"Unable to read text file.");}finally{setAttaching(false);}}}/></div>
                 <textarea
                   ref={composer}
                   value={input}
                   maxLength={8000}
+                  disabled={attaching}
                   rows={2}
                   onChange={(event) => {
                     setInput(event.target.value);
@@ -413,10 +386,11 @@ export function ProfessorWorkspace({
                   placeholder="Ask the Professor…"
                   aria-label="Message Professor Heisenberg"
                 />
+                <small className="composer-count" aria-live="off">{input.length.toLocaleString()} / 8,000 · Enter to send · Shift+Enter for a new line</small>
                 <button
                   type="submit"
                   aria-label="Send message"
-                  disabled={sending || loading || !thread || !input.trim()}
+                  disabled={sending || loading || attaching || !thread || !input.trim()}
                 >
                   ↑
                 </button>

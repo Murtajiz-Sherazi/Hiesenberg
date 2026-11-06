@@ -6,6 +6,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -15,7 +16,17 @@ export default function Login() {
         body: JSON.stringify({ key }),
       });
       if (!r.ok) {
-        setError("Golden Key not accepted");
+        if (r.status === 429) {
+          const retry = Number(r.headers.get("Retry-After"));
+          const wait = Number.isSafeInteger(retry) && retry > 0 && retry <= 3600
+            ? ` Wait ${Math.ceil(retry / 60)} minute(s) before trying again.`
+            : " Please wait before trying again.";
+          setError("Too many login attempts." + wait);
+        } else if (r.status === 401) {
+          setError("Golden Key not accepted. Check that you are using the correct key for this site.");
+        } else {
+          setError("Login service is temporarily unavailable. Your key could not be verified. Please try again shortly.");
+        }
         return;
       }
       try{localStorage.setItem("heisenberg:auth",crypto.randomUUID());}catch{}

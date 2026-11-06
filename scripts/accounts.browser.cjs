@@ -53,6 +53,19 @@ async function main() {
       await expect(p.getByLabel("Account identity")).toBeVisible();
       return p;
     }
+    // Outages and throttling must never be presented as an incorrect Golden Key.
+    await page.goto(base + "/login");
+    await page.getByLabel("Golden Key", { exact: true }).fill("Synthetic-login-error-probe!72");
+    for (const [status, message] of [
+      [503, "Login service is temporarily unavailable. Your key could not be verified. Please try again shortly."],
+      [429, "Too many login attempts. Wait 2 minute(s) before trying again."],
+      [401, "Golden Key not accepted. Check that you are using the correct key for this site."],
+    ]) {
+      await page.route("**/api/auth/login", route => route.fulfill({status,headers:{"Retry-After":"120"},json:{error:"Synthetic private provider detail"}}));
+      await page.getByRole("button", { name: /Enter your workspace/ }).click();
+      await expect(page.locator('.login-card [role="alert"]')).toHaveText(message);
+      await page.unroute("**/api/auth/login");
+    }
     await page.close();
     const owner = await login(admin, staging.key);
     await expect(

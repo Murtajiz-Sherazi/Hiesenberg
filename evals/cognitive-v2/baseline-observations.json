@@ -1,0 +1,14 @@
+{
+  "baselineCommit": "840ccbe4e5701bb48d9637ea78f52fdc92a03d86",
+  "date": "2026-11-08",
+  "timezone": "Asia/Dubai",
+  "command": "node scripts/cognitive-baseline.cjs",
+  "fixture": "synthetic-only",
+  "productionReads": 0,
+  "productionWrites": 0,
+  "providerCalls": 0,
+  "retrieval": {"availableMemories":17,"selectedMemories":15,"relevantAvailabilityRetrieved":false,"serializedContextBytes":3155},
+  "dormantLearner": {"blockedMemoryRecreated":true,"correctionAction":"reinforce","correctionConfidence":0.82,"liveChatConnected":false},
+  "instructionBytes": {"full":33247,"routine":1102},
+  "modelQualitySuiteExecuted": false
+}

@@ -1,0 +1,13 @@
+# Gemini and local Ollama routing
+
+The website's hybrid provider uses installed local `gemma3:4b` for a conservative set of read-only greetings and summaries in fast mode. Examples: `Hello Professor`, `Summarize my goals`, `Summarize my tasks`, `What is my progress?`. Balanced/deep mode, all mutation requests and other unrecognized requests retain Gemini. The existing Gemini key/model is unchanged.
+
+Read-only turns use a compact shared identity, the same account memory/context, and no mutation tools. An unexpected action envelope is rejected. All other turns keep the full Professor identity and existing action engine. A complete inference is selected before actions run, so retry/fallback cannot execute the same action twice. Unavailable/busy/interrupted Ollama falls back to Gemini; free-only mode refuses unverified Gemini calls. The existing distributed account quotas and authentication still apply.
+
+Ollama runs on `127.0.0.1:11435`, separate from Argus's port. It reuses installed model files without changing Argus configuration or downloading models. `scripts/run-ollama-bridge.mjs` exposes only token-authenticated `/api/tags` and `/api/chat`, allowlists the installed model, limits request size and concurrency, and rejects model-management endpoints. Ollama itself is not public. The official cloudflared binary was checksum-verified against release 2026.10.7 before use.
+
+The free Quick Tunnel is temporary and has no uptime guarantee. The computer, Ollama process, bridge and tunnel must stay running. Turning the computer off leaves the live website on Gemini. Restarting a Quick Tunnel changes its URL; rerun the explicit routing configuration script and redeploy if restarting it. Automatic startup and a permanent hosted Ollama server are not configured. No paid plan was enabled. Telegram's existing Cloudflare Workers AI binding is unchanged by this website-routing release.
+
+Synthetic tests: local model returned READY; authenticated HTTPS inference streamed to completion; anonymous access returned 401; the full compact Professor greeting completed through Ollama in approximately 6.2 seconds. This is not a production latency guarantee. Full-size prompts were too slow on this hardware, so write/action and complex requests remain on Gemini.
+
+Private bridge credentials remain in ignored `.env.ollama.bridge`. `scripts/enable-dual-ai-production.mjs` uploads only the routing allowlist, never changes account keys, and does not touch the Gemini key/model. Roll back by setting `HEISENBERG_AI_PROVIDER=gemini` in Vercel Production and redeploying. Stop the bridge/tunnel to remove its public HTTPS endpoint; Argus remains unchanged.

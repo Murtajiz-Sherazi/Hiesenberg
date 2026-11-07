@@ -80,7 +80,7 @@ export function AccountIdentity({ children }: { children: ReactNode }) {
             </small>
           )}
           {account.account_type === "ADMIN" && (
-            <a href="/admin">Admin Control Center ↗</a>
+            <><a href="/admin">Admin Control Center ↗</a>{account.id === "owner" && <a href="/connect/telegram">Telegram ↗</a>}</>
           )}
           <button
             onClick={async () => {

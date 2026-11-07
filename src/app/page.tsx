@@ -1,5 +1,6 @@
 "use client";
 import { AccountIdentity } from "@/components/AccountIdentity";
+import { TelegramLink } from "@/components/TelegramLink";
 import { AmbientClock } from "@/components/spatial/AmbientClock";
 import { fetchJSON } from "@/lib/clientApi";
 import { PatternExplorer } from "@/components/spatial/PatternExplorer";
@@ -1741,6 +1742,7 @@ function Home() {
                 <>
                   <MotionSettings />
                   <PreferencesPanel />
+                  <TelegramLink />
                   <Heading
                     eyebrow="SYSTEM CONTROL"
                     title="Heisenberg settings."

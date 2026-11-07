@@ -8,7 +8,7 @@ export class AIBudgetError extends Error {
 export async function reserveAICall(kind: "chat" | "research") {
   const context = requireAccountContext();
   try {
-    return await accountRPC("hb_reserve_usage", {
+    return await accountRPC(context.actor === "cloud" ? "hb_cloud_reserve_usage" : "hb_reserve_usage", {
       p_session: context.sessionId,
       p_digest: context.sessionDigest,
       p_kind: kind,

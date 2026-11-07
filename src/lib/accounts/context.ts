@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Account, Capability } from "@/domain/accounts";
 export interface AccountContext {
+  actor?: "web" | "cloud";
   account: Account;
   sessionId: string;
   sessionDigest: string;

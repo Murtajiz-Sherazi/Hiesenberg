@@ -1,5 +1,7 @@
 import { requireAccountContext } from "@/lib/accounts/context";
 import { accountRPC } from "@/lib/accounts/database";
+import { memoryOrigin } from "@/lib/accounts/memoryOrigin";
+import { addMemoryExclusion, exclusionsFrom, memoryExcluded, memoryKey, memoryValue, versionMemory, MemoryPolicyError } from "@/domain/memoryKnowledge";
 import { deletionPlan, CONTENT_COLLECTIONS } from "../application/deletionPlan";
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -314,6 +316,7 @@ export class JsonFileRepository
     const state = database as unknown as Record<string, Array<{ id: string }>>;
     const plan = deletionPlan(state, objectType, objectId);
     if (plan.digest !== expectedDigest) throw new Error("Deletion scope changed. Request a new approval before deleting.");
+    for (const memory of database.memories.filter(m => plan.ids.has(m.id))) addMemoryExclusion(database.settings,memory,new Date().toISOString());
     for (const name of Object.values(CONTENT_COLLECTIONS)) state[name] = state[name].filter(record => !plan.ids.has(record.id));
     await this.writeDatabase(database);
     return plan.counts;
@@ -1037,7 +1040,16 @@ export class JsonFileRepository
     memory: AIMemory
   ): Promise<AIMemory> {
     const database = await this.readDatabase();
-
+    if (memoryExcluded(memory, exclusionsFrom(database.settings)) && !memory.neverLearn) throw new MemoryPolicyError("This memory is excluded. Review its Never Learn control before retaining it again.");
+    const prior = database.memories.find(m => memoryKey(m) === memoryKey(memory) || m.scope === memory.scope && m.goalId === memory.goalId && memoryValue(m.content) === memoryValue(memory.content));
+    if (!prior && database.memories.some(m=>m.knowledge?.history.some(h=>memoryKey({...m,title:h.title})===memoryKey(memory)))) throw new MemoryPolicyError("This subject has a corrected memory. Review that record instead of recreating its old value.");
+    if (prior) {
+      if (prior.neverLearn) throw new MemoryPolicyError("This memory is marked Never Learn.");
+      if (memoryValue(prior.content) === memoryValue(memory.content)) return prior;
+      throw new MemoryPolicyError("A memory with this subject already exists. Correct that memory instead of creating a conflicting copy.");
+    }
+    memory = versionMemory(memory,undefined,{...memoryOrigin(),kind:memoryOrigin()?.kind || "unknown",observedAt:new Date().toISOString()});
+    if (memory.neverLearn) addMemoryExclusion(database.settings,memory,new Date().toISOString());
     database.memories.push(memory);
 
     await this.writeDatabase(database);
@@ -1079,7 +1091,19 @@ export class JsonFileRepository
     memory: AIMemory
   ): Promise<AIMemory> {
     const database = await this.readDatabase();
-
+    const previous = database.memories.find(m=>m.id===memory.id);
+    if (!previous) throw new MemoryPolicyError("Memory not found.");
+    if (database.memories.some(m=>m.id!==memory.id && memoryKey(m)===memoryKey(memory))) throw new MemoryPolicyError("Another memory already uses this subject. Review the conflict before renaming.");
+    // Re-enabling a retained memory is explicit. Deleted-memory exclusions have no restoration path here.
+    if (previous.neverLearn && memory.neverLearn === false) {
+      if (memoryOrigin()?.kind !== "manual") throw new MemoryPolicyError("Only an explicit memory control can re-enable an excluded memory.");
+      const excluded = exclusionsFrom(database.settings).filter(e=>e.memoryId!==previous.id);
+      if (memoryExcluded({...memory,neverLearn:false},excluded)) throw new MemoryPolicyError("Another exclusion still applies to this memory. Review that exclusion before restoring it.");
+      const setting = database.settings.find(s=>s.key==="private.memory.exclusions.v1");
+      if (setting) setting.value=JSON.stringify(excluded);
+    } else if (!memory.neverLearn && memoryExcluded(memory,exclusionsFrom(database.settings))) throw new MemoryPolicyError("This memory is excluded from learning.");
+    memory = versionMemory(memory,previous,{...memoryOrigin(),kind:memoryOrigin()?.kind || "unknown",observedAt:new Date().toISOString()});
+    if (memory.neverLearn) addMemoryExclusion(database.settings,memory,new Date().toISOString());
     this.replaceById(
       database.memories,
       memory,

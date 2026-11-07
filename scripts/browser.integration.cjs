@@ -451,6 +451,8 @@ async function main() {
     await page.getByRole("button", { name: "Memory", exact: true }).click();
     await page.getByText("Correct this memory", { exact: true }).click();
     await page.getByLabel("Memory content").fill("Corrected browser memory");
+    await page.getByLabel("Memory type",{exact:true}).selectOption("interaction");
+    await page.getByLabel("What supports this memory?",{exact:true}).selectOption("preference");
     const memorySaved = page.waitForResponse(
       (response) =>
         response.url().includes("/api/memory/") &&
@@ -467,6 +469,17 @@ async function main() {
       .getByText("Corrected browser memory", { exact: true })
       .waitFor();
     assert.equal(state.data.memories[0].content, "Corrected browser memory");
+    assert.equal(state.data.memories[0].knowledge.kind,"interaction");
+    assert.equal(state.data.memories[0].knowledge.certainty,"preference");
+    assert.equal(state.data.memories[0].knowledge.history[0].content,"Original content");
+    for (const excluded of [true,false]) {
+      await page.getByLabel("Never Learn / exclude from Professor").setChecked(excluded);
+      const privacySaved=page.waitForResponse(r=>r.url().includes("/api/memory/")&&r.request().method()==="PATCH");
+      await page.getByRole("button",{name:"Save",exact:true}).click();
+      assert.equal((await privacySaved).status(),200);
+      await expect(page.getByRole("button",{name:"Save",exact:true})).toBeEnabled();
+      assert.equal(state.data.memories[0].neverLearn,excluded);
+    }
     await page
       .getByRole("button", { name: "Notifications", exact: true })
       .click();

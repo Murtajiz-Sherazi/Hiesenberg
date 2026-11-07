@@ -1,4 +1,6 @@
 import { withAccount } from "@/lib/accounts/route";
+import { withMemoryOrigin } from "@/lib/accounts/memoryOrigin";
+import { apiError } from "@/lib/api";
 import {
   NextRequest,
   NextResponse,
@@ -44,7 +46,7 @@ async function POSTHandler(
       await request.json();
 
     const memory =
-      await service.createMemory({
+      await withMemoryOrigin({kind:"manual"},()=>service.createMemory({
         scope: body.scope,
         goalId: body.goalId,
         title: body.title,
@@ -57,13 +59,14 @@ async function POSTHandler(
           body.sourcePatternIds,
         neverLearn:
           body.neverLearn,
-      });
+      }));
 
     return NextResponse.json(
       memory,
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof Error && error.name === "MemoryPolicyError") return apiError(error);
     if (
       error instanceof ValidationError
     ) {

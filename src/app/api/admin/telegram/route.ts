@@ -9,6 +9,7 @@ import { listConversations, createConversation } from "@/application/conversatio
 
 function proof() {
   const context = requireAccountContext();
+  if (context.account.id !== "owner" || context.account.account_type !== "ADMIN") throw Error("Owner admin required");
   return { p_session: context.sessionId, p_digest: context.sessionDigest };
 }
 export const GET = withAccount(async () => {
@@ -17,7 +18,7 @@ export const GET = withAccount(async () => {
 });
 export const POST = withAccount(async (request: Request) => {
   try {
-    if (process.env.HEISENBERG_TELEGRAM_READY !== "true") return NextResponse.json({ error: "Telegram staging service is not ready yet." }, { status: 503 });
+    if (process.env.HEISENBERG_TELEGRAM_READY !== "true") return NextResponse.json({ error: "Telegram service is not ready yet." }, { status: 503 });
     const body = await jsonBody(request);
     if (!["link", "unlink"].includes(String(body.operation))) return NextResponse.json({ error: "Invalid operation." }, { status: 400 });
     const denied = await requireStepUp(request, body.key);

@@ -16,7 +16,7 @@ export function TelegramLink() {
     } catch { setMessage("Telegram status is temporarily unavailable."); }
   }
   useEffect(() => { if (account?.account_type === "ADMIN") void refresh(); }, [account?.account_type]);
-  if (account?.account_type !== "ADMIN") return null;
+  if (account?.account_type !== "ADMIN" || account.id !== "owner") return null;
   async function act(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); setUrl("");
     const operation = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") || "link";
@@ -44,9 +44,21 @@ export function TelegramLink() {
       <button className="button" type="submit" value="link" disabled={busy || !status?.ready}>{busy ? "Verifying…" : "Create private linking code"}</button>
       {status?.telegram.linked && <button className="button outline" type="submit" value="unlink" disabled={busy || !status.ready}>Disconnect Telegram</button>}
     </form>
-    {url && <p><a className="button" href={url} target="_blank" rel="noreferrer">Open Telegram and link</a></p>}
+    {url && <div>
+      <p><a className="button" href={url} target="_blank" rel="noreferrer">Open Telegram and link</a></p>
+      <p>If Telegram opens without linking, copy the complete command below and paste it into your private chat with the bot.</p>
+      <button className="button outline" type="button" onClick={async () => {
+        try {
+          const code = new URL(url).searchParams.get("start");
+          if (!code || !/^HB_[a-f0-9]{48}$/.test(code)) throw Error();
+          await navigator.clipboard.writeText(`/start ${code}`);
+          setMessage("Copied. Paste the full command into @HEISENBERG77_BOT within 10 minutes. This is a one-use linking code, not your Golden Key.");
+        } catch { setMessage("Clipboard access was unavailable. Select and copy the complete command in the field below."); }
+      }}>Copy Telegram linking command</button>
+      <label>One-use Telegram command <input readOnly aria-label="One-use Telegram command" value={`/start ${new URL(url).searchParams.get("start") || ""}`} onFocus={event => event.currentTarget.select()} /></label>
+    </div>}
     <p role="status">{message}</p>
-    {status && !status.ready && <p>Staging transport is not enabled yet.</p>}
+    {status && !status.ready && <p>Telegram transport is not enabled yet.</p>}
     {status?.deliveries.some(d => d.status === "uncertain" || d.status === "dead") && <p>Some deliveries need review. They are not automatically resent if Telegram delivery is uncertain.</p>}
     <button className="button outline" onClick={() => void refresh()} disabled={busy}>Refresh connection status</button>
   </section>;

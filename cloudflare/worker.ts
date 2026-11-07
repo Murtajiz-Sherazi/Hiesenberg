@@ -13,6 +13,7 @@ type Env = {
   TELEGRAM_BOT_TOKEN: string; TELEGRAM_WEBHOOK_SECRET: string;
   TELEGRAM_SETUP_USER_ID: string; TELEGRAM_SETUP_CHAT_ID: string;
   HEISENBERG_WORKER_SECRET: string; HEISENBERG_WORKERS_AI_FREE_VERIFIED: string;
+  HEISENBERG_WEB_URL?: string; HEISENBERG_SERVICE_NAME?: string;
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -65,6 +66,7 @@ async function drain(env: Env, count = 2) {
     const { job, account } = claimed, proof = { p_session: job.id, p_digest: lease };
     let success = false;
     try {
+      if (account.id !== "owner" || account.account_type !== "ADMIN") throw Error("Owner admin required");
       await withAccountContext({ actor: "cloud", account, sessionId: job.id, sessionDigest: lease }, () => withInference(request => inference(env, request), async () => {
         const info = await accountRPC<{ threadId: string; mirrorAfter: string }>("hb_omni_job_info", proof);
         if (job.payload.threadId !== info.threadId) throw Error("Conversation changed");
@@ -88,16 +90,24 @@ async function safeDrain(env: Env, count = 2) { try { await drain(env, count); }
 export default {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path === "/health" && request.method === "GET") return Response.json({ service: "heisenberg-staging", transport: "telegram", accountLinkRequired: true });
+    if (path === "/health" && request.method === "GET") return Response.json({ service: env.HEISENBERG_SERVICE_NAME || "heisenberg-staging", transport: "telegram", accountLinkRequired: true });
     if (request.method !== "POST") return new Response("Not found", { status: 404 });
     if (path === "/telegram") {
       if (!equal(request.headers.get("x-telegram-bot-api-secret-token"), env.TELEGRAM_WEBHOOK_SECRET)) return new Response("Unauthorized", { status: 401 });
       try {
         const update = parseTelegramUpdate(await boundedJson(request, 24000));
-        if (!update || update.userId !== env.TELEGRAM_SETUP_USER_ID || update.chatId !== env.TELEGRAM_SETUP_CHAT_ID) return Response.json({ ok: true });
+        if (!update) { console.log('{"event":"telegram_ingress","reason":"unsupported_update"}'); return Response.json({ ok: true }); }
+        if (update.userId !== env.TELEGRAM_SETUP_USER_ID || update.chatId !== env.TELEGRAM_SETUP_CHAT_ID) { console.log('{"event":"telegram_ingress","reason":"private_chat_mismatch"}'); return Response.json({ ok: true }); }
         const start = /^\/start(?:@HEISENBERG77_BOT)? (HB_[a-f0-9]{48})$/.exec(update.text);
-        if (update.text.startsWith("/start") && !start) return Response.json({ ok: true });
+        if (update.text.startsWith("/start") && !start) {
+          console.log('{"event":"telegram_ingress","reason":"start_without_link_code"}');
+          const connect = new URL("/connect/telegram", env.HEISENBERG_WEB_URL || "http://127.0.0.1:3100").href;
+          const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: update.chatId, text: `This private chat is reachable, but /start alone does not link Heisenberg. Open ${connect}, create a private linking code, then copy the full Telegram linking command and send it here. Never send your Golden Key here.`, protect_content: true }), signal: AbortSignal.timeout(10000) });
+          if (!response.ok) throw Error("Start guidance unavailable");
+          return Response.json({ ok: true });
+        }
         const accepted = await accountRPC<{ accepted: boolean }>("hb_telegram_receive", { p_update: update.updateId, p_user: update.userId, p_chat: update.chatId, p_text: update.text, p_link_digest: start ? hash(start[1]) : null });
+        console.log(JSON.stringify({ event: "telegram_ingress", reason: accepted.accepted ? "accepted" : "not_linked_or_expired" }));
         if (accepted.accepted) ctx.waitUntil(safeDrain(env));
         return Response.json({ ok: true });
       } catch { return Response.json({ error: "Storage temporarily unavailable" }, { status: 503 }); }

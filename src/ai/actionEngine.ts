@@ -248,14 +248,14 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
   };
 }
 
-export async function executeHeisenbergActions(actions: HeisenbergAction[], executionId?: string): Promise<HeisenbergActionResult[]> {
+export async function executeHeisenbergActions(actions: HeisenbergAction[], executionId?: string, allowedMutations?: ReadonlySet<string>): Promise<HeisenbergActionResult[]> {
   if (executionId) {
     if (!/^[a-zA-Z0-9-]{1,80}$/.test(executionId)) throw new Error("Invalid execution ID.");
     return repository.runTransaction!(async () => {
       const key = `private.actions.${executionId}`;
       const previous = await service.getSetting(key);
       if (previous) return JSON.parse(previous.value) as HeisenbergActionResult[];
-      const results = await executeHeisenbergActions(actions);
+      const results = await executeHeisenbergActions(actions, undefined, allowedMutations);
       await service.setSetting(key, JSON.stringify(results));
       return results;
     });
@@ -272,6 +272,9 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
     }
     const context=requireAccountContext();
     const read=/^(list_|get_)/.test(action.action);
+    if (!read && allowedMutations !== undefined && !allowedMutations.has(action.action)) {
+      results.push({action:action.action,status:"denied",message:"This message did not request that type of record change."});continue;
+    }
     const target=String(action.args?.objectType??action.action);
     const capability: Capability = /memory/.test(target) ? (read?"memory.read":"memory.write") : /research/.test(target) ? (read?"research.read":"research.execute") : /report/.test(target) ? "reports.read" : read?"goals.read":"goals.write";
     if(context.account.account_type==="DEMO" || /"(?:deadline|targetDate)"\s*:/.test(JSON.stringify(action.args??{})) && !hasCapability("calendar.write") || !hasCapability(capability) || !read && !hasCapability("professor.actions")) {

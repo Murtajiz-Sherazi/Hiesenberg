@@ -1,6 +1,7 @@
 import { hasCapability } from "@/lib/accounts/context";
 import { HeisenbergService } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
+import { exclusionsFrom, memoryExcluded, memoryForContext } from "@/domain/memoryKnowledge";
 
 const service = new HeisenbergService(repository);
 
@@ -95,6 +96,7 @@ export interface BuildContextOptions {
 export async function buildHeisenbergContext(
   options: BuildContextOptions = {}
 ): Promise<HeisenbergAIContext> {
+  const exclusions = exclusionsFrom(await service.listSettings());
   const allGoals =
     hasCapability("goals.read") ? await service.listGoals() : [];
 
@@ -151,7 +153,7 @@ export async function buildHeisenbergContext(
             tasks,
             commitments,
             activities,
-            memories: hasCapability("memory.read") ? memories.filter(memory => !memory.neverLearn) : [],
+            memories: hasCapability("memory.read") ? memories.filter(memory => !memoryExcluded(memory,exclusions)).map(memoryForContext) : [],
           };
         }
       )
@@ -179,7 +181,7 @@ export async function buildHeisenbergContext(
 
     goals,
 
-    globalMemory: globalMemory.filter(memory => !memory.neverLearn).sort((a,b) => relevance(`${b.title} ${b.content}`,options.query) - relevance(`${a.title} ${a.content}`,options.query)).slice(0,15),
+    globalMemory: globalMemory.filter(memory => !memoryExcluded(memory,exclusions)).map(memoryForContext).sort((a,b) => relevance(`${b.title} ${b.content}`,options.query) - relevance(`${a.title} ${a.content}`,options.query)).slice(0,15),
     patterns,
     inbox,
     ideas,

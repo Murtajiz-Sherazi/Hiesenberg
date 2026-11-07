@@ -41,14 +41,6 @@ export interface MemoryLearningResult {
   reason: string;
 }
 
-const STRENGTH_ORDER:
-  MemoryStrength[] = [
-    "weak",
-    "moderate",
-    "strong",
-    "core",
-  ];
-
 function normalize(
   value: string
 ): string {
@@ -65,25 +57,6 @@ function clampConfidence(
     0,
     Math.min(1, value)
   );
-}
-
-function nextStrength(
-  current: MemoryStrength
-): MemoryStrength {
-  const index =
-    STRENGTH_ORDER.indexOf(current);
-
-  if (
-    index < 0 ||
-    index >=
-      STRENGTH_ORDER.length - 1
-  ) {
-    return current;
-  }
-
-  return STRENGTH_ORDER[
-    index + 1
-  ];
 }
 
 function looksEquivalent(
@@ -202,7 +175,6 @@ async function findMatchingMemory(
 
   return memories.find(
     (memory) =>
-      !memory.neverLearn &&
       looksEquivalent(
         memory,
         candidate
@@ -210,66 +182,10 @@ async function findMatchingMemory(
   );
 }
 
-async function reinforceMemory(
-  memory: AIMemory,
-  candidate: MemoryCandidate
-): Promise<AIMemory> {
-  const oldEvidence =
-    memory.evidenceCount ?? 1;
-
-  const newEvidence =
-    oldEvidence + 1;
-
-  const oldConfidence =
-    memory.confidence ?? 0.6;
-
-  const confidenceBoost =
-    candidate.explicit
-      ? 0.12
-      : 0.05;
-
-  const newConfidence =
-    clampConfidence(
-      oldConfidence +
-        confidenceBoost
-    );
-
-  let strength =
-    memory.strength;
-
-  if (
-    newEvidence >= 3 &&
-    newConfidence >= 0.75
-  ) {
-    strength =
-      nextStrength(strength);
-  }
-
-  return service.updateMemory(
-    memory.id,
-    {
-      content:
-        candidate.content.trim(),
-
-      strength,
-
-      confidence:
-        newConfidence,
-
-      evidenceCount:
-        newEvidence,
-
-      lastConfirmedAt:
-        new Date().toISOString(),
-
-      decayedAt: null,
-    }
-  );
-}
-
 export async function learnMemoryCandidate(
   candidate: MemoryCandidate
 ): Promise<MemoryLearningResult> {
+  if (!candidate.explicit) return {action:"ignore",reason:"Automatic memory learning is disabled. Explicit retention or review is required."};
   if (
     shouldIgnoreCandidate(
       candidate
@@ -297,18 +213,7 @@ export async function learnMemoryCandidate(
       };
     }
 
-    const reinforced =
-      await reinforceMemory(
-        existing,
-        candidate
-      );
-
-    return {
-      action: "reinforce",
-      memory: reinforced,
-      reason:
-        "Existing memory was confirmed by new evidence.",
-    };
+    return {action:"ignore",memory:existing,reason:normalize(existing.content)===normalize(candidate.content)?"Already retained; repeated extraction does not increase confidence.":"Conflicting information requires an explicit memory correction; no value was overwritten."};
   }
 
   const created =

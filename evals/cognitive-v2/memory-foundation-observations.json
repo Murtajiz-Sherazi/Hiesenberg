@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-08",
+  "candidateBranch": "codex/cognitive-engine-v2",
+  "milestone": "memory-foundation-v1",
+  "measurements": {
+    "fixture": "synthetic-only",
+    "productionReads": 0,
+    "productionWrites": 0,
+    "providerCalls": 0,
+    "retrieval": {
+      "availableMemories": 17,
+      "selectedMemories": 15,
+      "relevantAvailabilityRetrieved": false,
+      "serializedContextBytes": 3212
+    },
+    "dormantLearner": {
+      "blockedMemoryRecreated": false,
+      "correctionAction": "ignore",
+      "correctionConfidence": 0.7,
+      "warning": "These modules are not connected to live Professor chat."
+    },
+    "instructionBytes": {
+      "full": 33247,
+      "routine": 1102
+    }
+  },
+  "limitations": [
+    "Keyword retrieval remains unchanged; semantic/cross-thread retrieval belongs to M2.",
+    "Exclusion matching covers canonical title/value fingerprints and known message sources, not arbitrary paraphrases or unknown legacy sources.",
+    "No real-model quality comparison or production data test was performed."
+  ]
+}

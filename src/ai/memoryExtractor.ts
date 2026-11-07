@@ -2,6 +2,7 @@ import type {
   AIMemory,
   MemoryStrength,
 } from "@/domain/entities";
+import { memoryForContext } from "@/domain/memoryKnowledge";
 
 import type {
   HeisenbergChatMessage,
@@ -345,7 +346,7 @@ function serializeExistingMemories(
   }
 
   return JSON.stringify(
-    memories.map(
+    memories.filter(memory=>!memory.neverLearn).map(memoryForContext).map(
       (memory) => ({
         id: memory.id,
         scope: memory.scope,
@@ -410,8 +411,10 @@ export async function extractMemoryCandidates(
     goalId?: string;
     apiKey: string;
     model: string;
+    reviewApproved?: boolean;
   }
 ): Promise<MemoryExtractionResult> {
+  if (input.reviewApproved !== true) return {shouldAnalyze:false,candidates:[],reason:"Automatic extraction is disabled; reviewed source text is required."};
   if (
     !shouldAnalyzeForMemory(
       input.message

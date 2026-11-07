@@ -6,6 +6,7 @@ import { evaluateAIActionPermission } from "@/ai/permissions";
 import { enqueueResearchJob } from "@/ai/autonomyJobs";
 import { validateAction } from "@/ai/contracts";
 import { researchReport } from "@/application/researchReports";
+import { exclusionsFrom, memoryExcluded, memoryForContext } from "@/domain/memoryKnowledge";
 
 const service = new HeisenbergService(repository);
 
@@ -89,7 +90,7 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
     case "list_mini_goals": data = await service.listMiniGoals(text(args.goalId) ?? ""); break;
     case "list_tasks": data = await service.listTasksByGoal(text(args.goalId) ?? ""); break;
     case "list_ideas": data = await service.listIdeas(); break;
-    case "list_memory": data = await service.listMemories(); break;
+    case "list_memory": { const exclusions=exclusionsFrom(await service.listSettings());data=(await service.listMemories()).filter(m=>!memoryExcluded(m,exclusions)).map(memoryForContext);break; }
     case "list_patterns": data = await service.listPatterns(); break;
     case "list_pending_approvals": data = await service.listPendingApprovals(); break;
     case "list_notifications": data = await service.listNotifications(); break;

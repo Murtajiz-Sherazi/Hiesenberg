@@ -454,6 +454,14 @@ export interface AIMemory {
   updatedAt?: string;
   lastConfirmedAt?: string;
   decayedAt?: string;
+  knowledge?: {
+    version: 1;
+    kind: "episodic" | "semantic" | "project" | "commitment" | "interaction" | "outcome";
+    certainty: "user_stated" | "preference" | "inference" | "hypothesis" | "unknown";
+    revision: number;
+    sources: Array<{ kind: "conversation" | "manual" | "unknown"; observedAt: string; threadId?: string; messageId?: string }>;
+    history: Array<{ revision: number; title: string; content: string; certainty: string; supersededAt: string; sources: NonNullable<AIMemory["knowledge"]>["sources"] }>;
+  };
 }
 
 export interface Pattern {

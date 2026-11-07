@@ -1717,6 +1717,8 @@ function Home() {
                             kind="memory"
                             title={memory.title || "Memory"}
                             content={memory.content}
+                            knowledge={memory.knowledge}
+                            neverLearn={memory.neverLearn}
                             onChanged={load}
                           />
                           <p>{memory.content || memory.description}</p>

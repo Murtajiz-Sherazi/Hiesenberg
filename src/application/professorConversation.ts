@@ -3,6 +3,7 @@ import { beginMessage, finishMessage } from "@/application/conversations";
 import { HeisenbergService, ValidationError } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { reserveAICall } from "@/application/aiBudget";
+import { withMemoryOrigin } from "@/lib/accounts/memoryOrigin";
 
 export type ProfessorPhase = "saving" | "retrieving" | "thinking" | "confirming" | "saved";
 export type ProfessorMessageInput = {
@@ -39,13 +40,13 @@ export async function processProfessorMessage(
     const result = previousActions ? {
       message: previousActions.map((action: { status: string; action: string; message: string }) => `${action.status}: ${action.action} — ${action.message}`).join("\n\n"),
       actions: previousActions,
-    } : await chatWithProfessorHeisenberg({
+    } : await withMemoryOrigin({kind:"conversation",threadId:input.threadId,messageId:input.requestId},()=>chatWithProfessorHeisenberg({
       message: input.message,
       history: thread.messages.filter(message => message.id !== input.requestId && message.status === "sent").slice(-20),
       goalId: input.goalId,
       executionId,
       mode: input.mode,
-    });
+    }));
     progress("confirming");
     const updated = await finishMessage(input.threadId, input.requestId, result);
     progress("saved");

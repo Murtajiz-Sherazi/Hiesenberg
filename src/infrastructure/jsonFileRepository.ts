@@ -285,7 +285,7 @@ export class JsonFileRepository
     const state = this.transactions.getStore();
     if (state) return state.database;
     const context = requireAccountContext();
-    const row = await accountRPC<{revision:number;data:Partial<Database>}>("hb_read_state", {p_session:context.sessionId,p_digest:context.sessionDigest});
+    const row = await accountRPC<{revision:number;data:Partial<Database>}>(context.actor === "cloud" ? "hb_cloud_read_state" : "hb_read_state", {p_session:context.sessionId,p_digest:context.sessionDigest});
     const rows = row ? [row] : [];
     if (!rows.length) throw new Error("Cloud database is not initialized. Apply supabase/schema.sql.");
     const result = normalizeDatabase(rows[0].data);
@@ -300,7 +300,7 @@ export class JsonFileRepository
     if (context.account.account_type === "DEMO") throw new Error("Demo is read-only.");
     const revision = (database as Database & {__revision?:number}).__revision;
     if (typeof revision !== "number") throw new Error("Database revision missing. Refusing unsafe write.");
-    const updated = await accountRPC<boolean>("hb_write_state", { p_session:context.sessionId,p_digest:context.sessionDigest,expected_revision:revision,new_data:database });
+    const updated = await accountRPC<boolean>(context.actor === "cloud" ? "hb_cloud_write_state" : "hb_write_state", { p_session:context.sessionId,p_digest:context.sessionDigest,expected_revision:revision,new_data:database });
     if (updated !== true) throw new StateConflictError();
   }
 

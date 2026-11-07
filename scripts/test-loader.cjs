@@ -16,6 +16,7 @@ exports.createLoader = function createLoader({ env = {}, fetch = async () => { t
     const code = source
       .replace(/import\s+\{([^}]+)\}\s+from\s+["']([^"']+)["'];?/g, (_, bindings, name) => `const {${bindings.replace(/\s+as\s+/g, ': ')}} = require(${JSON.stringify(name)});`)
       .replace(/import\s+(\w+)\s+from\s+["']([^"']+)["'];?/g, 'const $1 = require("$2");')
+      .replace(/export\s+default\s+/g, 'exports.default = ')
       .replace(/export\s+/g, '') + '\n' + names.map(name => `exports.${name} = ${name};`).join('\n');
     function resolve(name) {
       if (Object.hasOwn(overrides, name)) return overrides[name];
@@ -27,7 +28,7 @@ exports.createLoader = function createLoader({ env = {}, fetch = async () => { t
       return require(name);
     }
     vm.runInNewContext(code, { module, exports: module.exports, require: resolve, process: { env }, fetch,
-      Buffer, URL, AbortSignal, structuredClone, setTimeout, clearTimeout, console, crypto: require('node:crypto').webcrypto }, { filename: absolute });
+      Buffer, URL, AbortSignal, Request, Response, TextDecoder, structuredClone, setTimeout, clearTimeout, console, crypto: require('node:crypto').webcrypto }, { filename: absolute });
     return module.exports;
   }
   return load;

@@ -1,0 +1,120 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { accountRPC } from "../src/lib/accounts/database";
+import { withAccountContext } from "../src/lib/accounts/context";
+import type { Account } from "../src/domain/accounts";
+import { withInference } from "../src/ai/inferenceContext";
+import type { InferenceRequest, InferenceResult } from "../src/ai/inference";
+import { processProfessorMessage } from "../src/application/professorConversation";
+import { getConversation } from "../src/application/conversations";
+import { parseTelegramUpdate, splitTelegramText } from "../src/omnipresence/policy";
+
+type Env = {
+  AI: { run(model: string, input: Record<string, unknown>): Promise<{ response?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } }> };
+  TELEGRAM_BOT_TOKEN: string; TELEGRAM_WEBHOOK_SECRET: string;
+  TELEGRAM_SETUP_USER_ID: string; TELEGRAM_SETUP_CHAT_ID: string;
+  HEISENBERG_WORKER_SECRET: string; HEISENBERG_WORKERS_AI_FREE_VERIFIED: string;
+};
+type Context = { waitUntil(promise: Promise<unknown>): void };
+const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+function equal(a: string | null, b: string) {
+  if (!a || !b || b.length < 32 || a.length > 300) return false;
+  return timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
+}
+async function boundedJson(request: Request, max = 130000): Promise<unknown> {
+  if (Number(request.headers.get("content-length")) > max) throw Error("Body limit");
+  if (!request.body) throw Error("Missing body");
+  const reader = request.body.getReader(), decoder = new TextDecoder();
+  let text = "", size = 0;
+  try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > max) throw Error("Body limit"); text += decoder.decode(part.value, { stream: true }); } return JSON.parse(text + decoder.decode()); }
+  finally { await reader.cancel().catch(() => {}); }
+}
+async function inference(env: Env, request: InferenceRequest): Promise<InferenceResult> {
+  if (env.HEISENBERG_WORKERS_AI_FREE_VERIFIED !== "true") throw Error("Free AI unavailable");
+  if (typeof request.system !== "string" || typeof request.input !== "string" || Buffer.byteLength(request.system + request.input) > 120000) throw Error("Invalid context");
+  const start = Date.now();
+  const data = await env.AI.run(MODEL, { messages: [{ role: "system", content: request.system }, { role: "user", content: request.input }], max_tokens: 2048 });
+  if (typeof data.response !== "string" || !data.response.trim() || data.response.length > 64000) throw Error("Incomplete inference");
+  return { text: data.response, provider: "workers_ai", model: MODEL, elapsedMs: Date.now() - start, inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens };
+}
+async function deliver(env: Env, limit = 8) {
+  const worker = hash(env.HEISENBERG_WORKER_SECRET);
+  for (let n = 0; n < limit; n++) {
+    const lease = randomBytes(32).toString("hex");
+    const item = await accountRPC<{ id: string; chatId: string; text: string } | null>("hb_omni_delivery_claim", { p_worker: worker, p_lease: lease });
+    if (!item) return;
+    let outcome = "uncertain", receipt: number | null = null, retry = 60;
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: item.chatId, text: item.text, protect_content: true, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(10000) });
+      const result = await response.json() as { ok?: boolean; result?: { message_id?: number }; error_code?: number; parameters?: { retry_after?: number } };
+      if (response.ok && result.ok && Number.isSafeInteger(result.result?.message_id)) { outcome = "delivered"; receipt = result.result!.message_id!; }
+      else if (result.error_code === 429) { outcome = "retry"; retry = result.parameters?.retry_after || 60; }
+      else if (result.error_code && result.error_code >= 400 && result.error_code < 500) outcome = "dead";
+      // Network and server failures may have delivered. Do not replay blindly.
+    } catch { /* Persist uncertain, without logging Telegram's token-bearing URL. */ }
+    await accountRPC("hb_omni_delivery_finish", { p_worker: worker, p_id: item.id, p_lease: lease, p_outcome: outcome, p_message_id: receipt, p_retry_seconds: retry });
+  }
+}
+async function drain(env: Env, count = 2) {
+  const worker = hash(env.HEISENBERG_WORKER_SECRET);
+  await deliver(env);
+  for (let n = 0; n < count; n++) {
+    const lease = randomBytes(32).toString("hex");
+    const claimed = await accountRPC<{ job: { id: string; kind: string; payload: { threadId: string; message?: string } }; account: Account } | null>("hb_omni_claim", { p_worker: worker, p_lease: lease });
+    if (!claimed) break;
+    const { job, account } = claimed, proof = { p_session: job.id, p_digest: lease };
+    let success = false;
+    try {
+      await withAccountContext({ actor: "cloud", account, sessionId: job.id, sessionDigest: lease }, () => withInference(request => inference(env, request), async () => {
+        const info = await accountRPC<{ threadId: string; mirrorAfter: string }>("hb_omni_job_info", proof);
+        if (job.payload.threadId !== info.threadId) throw Error("Conversation changed");
+        if (job.kind === "inbound") await processProfessorMessage({ threadId: info.threadId, requestId: job.id, message: job.payload.message!, mode: "fast" });
+        // Reviews remain disabled until the accountability evaluator is separately verified.
+        if (job.kind === "review") return;
+        const thread = await getConversation(info.threadId);
+        for (const message of thread.messages) {
+          if (message.status !== "sent" || Date.parse(message.createdAt) <= Date.parse(info.mirrorAfter) || (message.role === "user" && message.source === "telegram")) continue;
+          const text = `${message.role === "user" ? "You · web" : "Professor"}\n\n${message.content}`;
+          await accountRPC("hb_omni_enqueue", { ...proof, p_key: `message:${thread.id}:${message.id}`, p_parts: splitTelegramText(text), p_proactive: false });
+        }
+      }));
+      success = true;
+    } catch { console.log(JSON.stringify({ event: "job_failed", kind: job.kind })); }
+    await accountRPC("hb_omni_finish", { ...proof, p_success: success });
+    await deliver(env);
+  }
+}
+async function safeDrain(env: Env, count = 2) { try { await drain(env, count); } catch { console.log('{"event":"transport_unavailable"}'); } }
+export default {
+  async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (path === "/health" && request.method === "GET") return Response.json({ service: "heisenberg-staging", transport: "telegram", accountLinkRequired: true });
+    if (request.method !== "POST") return new Response("Not found", { status: 404 });
+    if (path === "/telegram") {
+      if (!equal(request.headers.get("x-telegram-bot-api-secret-token"), env.TELEGRAM_WEBHOOK_SECRET)) return new Response("Unauthorized", { status: 401 });
+      try {
+        const update = parseTelegramUpdate(await boundedJson(request, 24000));
+        if (!update || update.userId !== env.TELEGRAM_SETUP_USER_ID || update.chatId !== env.TELEGRAM_SETUP_CHAT_ID) return Response.json({ ok: true });
+        const start = /^\/start(?:@HEISENBERG77_BOT)? (HB_[a-f0-9]{48})$/.exec(update.text);
+        if (update.text.startsWith("/start") && !start) return Response.json({ ok: true });
+        const accepted = await accountRPC<{ accepted: boolean }>("hb_telegram_receive", { p_update: update.updateId, p_user: update.userId, p_chat: update.chatId, p_text: update.text, p_link_digest: start ? hash(start[1]) : null });
+        if (accepted.accepted) ctx.waitUntil(safeDrain(env));
+        return Response.json({ ok: true });
+      } catch { return Response.json({ error: "Storage temporarily unavailable" }, { status: 503 }); }
+    }
+    if (!equal(request.headers.get("authorization"), `Bearer ${env.HEISENBERG_WORKER_SECRET}`)) return new Response("Unauthorized", { status: 401 });
+    if (path === "/ready") {
+      try { const authorized = await accountRPC<boolean>("hb_omni_worker", { p_digest: hash(env.HEISENBERG_WORKER_SECRET) }); return Response.json({ databaseAuthorized: authorized }, { status: authorized ? 200 : 503 }); }
+      catch { return Response.json({ databaseAuthorized: false }, { status: 503 }); }
+    }
+    if (path === "/wake") { ctx.waitUntil((async () => { try { await accountRPC("hb_omni_tick", { p_worker: hash(env.HEISENBERG_WORKER_SECRET) }); await safeDrain(env); } catch { /* Cron recovers. */ } })()); return Response.json({ accepted: true }); }
+    if (path === "/inference") {
+      try { return Response.json(await inference(env, await boundedJson(request) as InferenceRequest)); }
+      catch { return Response.json({ error: "Free AI unavailable" }, { status: 503 }); }
+    }
+    return new Response("Not found", { status: 404 });
+  },
+  async scheduled(_event: unknown, env: Env, ctx: Context) {
+    ctx.waitUntil((async () => { try { await accountRPC("hb_omni_tick", { p_worker: hash(env.HEISENBERG_WORKER_SECRET) }); await drain(env, 6); } catch { console.log('{"event":"scheduled_transport_unavailable"}'); } })());
+  },
+};

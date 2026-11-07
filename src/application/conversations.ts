@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { HeisenbergService, ValidationError, NotFoundError, ConflictError } from "@/application/heisenbergService";
 import type { HeisenbergActionResult } from "@/ai/actionEngine";
+import { requireAccountContext } from "@/lib/accounts/context";
 const service = new HeisenbergService(repository);
 
 export type ChatMessage = {
   id: string; role: "user" | "assistant"; content: string; createdAt: string;
   status: "pending" | "sent" | "failed"; actions?: HeisenbergActionResult[];
+  source?: "web" | "telegram";
 };
 export type Conversation = { id: string; title: string; createdAt: string; updatedAt: string; messages: ChatMessage[] };
 function key(id: string) {
@@ -47,7 +49,7 @@ export async function beginMessage(id: string, requestId: string, content: strin
     if (thread.messages.some(message => message.status === "pending" && Date.now() - Date.parse(message.createdAt) < 120000)) throw new ConflictError("This conversation is still processing. Try again shortly.");
     if (!previous && thread.messages.length >= 300) throw new ValidationError("Start a new conversation. Existing messages are preserved.");
     if (previous) { previous.status = "pending"; previous.createdAt = new Date().toISOString(); }
-    else thread.messages.push({ id: requestId, role: "user", content, createdAt: new Date().toISOString(), status: "pending" });
+    else thread.messages.push({ id: requestId, role: "user", content, createdAt: new Date().toISOString(), status: "pending", source: requireAccountContext().actor === "cloud" ? "telegram" : "web" });
     if (thread.title === "New conversation") thread.title = content.slice(0, 65);
     await save(thread); return { thread, reply: undefined };
   });

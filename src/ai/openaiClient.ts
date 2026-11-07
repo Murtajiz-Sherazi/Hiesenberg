@@ -1,4 +1,4 @@
-import { requestGemini, GeminiServiceError, type GeminiAPIResponse } from "@/ai/geminiTransport";
+import { runInference, type InferenceResult } from "@/ai/inference";
 import { PROFESSOR_HEISENBERG_IDENTITY } from "@/ai/identity";
 import { buildHeisenbergContext, serializeHeisenbergContext } from "@/ai/contextBuilder";
 import { serializeHeisenbergTools } from "@/ai/tools";
@@ -24,31 +24,12 @@ export interface HeisenbergChatResponse {
   model: string;
   generatedAt: string;
   actions?: HeisenbergActionResult[];
-}
-
-function getGeminiAPIKey(): string {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new GeminiServiceError(503, "The AI provider is not configured. Please contact the administrator.");
-  return apiKey;
-}
-
-function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+  inference?: Omit<InferenceResult,"text">;
 }
 
 function serializeConversationHistory(history: HeisenbergChatMessage[]): string {
   if (!history.length) return "No previous conversation history was supplied.";
   return history.slice(-12).map((item) => `${item.role === "user" ? "USER" : "PROFESSOR HEISENBERG"}:\n${item.content.slice(0,2000)}`).join("\n\n");
-}
-
-function extractResponseText(response: GeminiAPIResponse): string {
-  const pieces = (response.candidates ?? []).flatMap((candidate) => candidate.content?.parts ?? []).map((part) => part.text?.trim()).filter((item): item is string => Boolean(item));
-  const combined = pieces.join("\n").trim();
-  if (combined) return combined;
-  if (response.promptFeedback?.blockReason) throw new GeminiServiceError(422, "The AI provider blocked this request. Please rephrase your message.");
-  const finishReason = response.candidates?.[0]?.finishReason;
-  if (finishReason) throw new GeminiServiceError();
-  throw new GeminiServiceError();
 }
 
 function actionProtocol(): string {
@@ -85,8 +66,6 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
   const message = request.message?.trim();
   if (!message) throw new Error("A message is required.");
 
-  const apiKey = getGeminiAPIKey();
-  const model = getGeminiModel();
   const context = await repository.runTransaction!(() => buildHeisenbergContext({ goalId: request.goalId, query: message }));
   const displayName = await new HeisenbergService(repository).getSetting("ui.professor.name");
   const liveContext = serializeHeisenbergContext(context);
@@ -112,14 +91,8 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
     message,
   ].join("\n\n");
 
-  const { data, model: usedModel } = await requestGemini(model, apiKey, {
-    generationConfig: { maxOutputTokens: 4096,
-      ...(model.startsWith("gemini-3") ? {thinkingConfig:{thinkingLevel:request.mode==="deep"?"high":request.mode==="balanced"?"medium":"low"}} : {}) },
-    system_instruction: { parts: [{ text: systemInstruction }] },
-    contents: [{ role: "user", parts: [{ text: input }] }],
-  });
-
-  const raw = extractResponseText(data);
+  const inference = await runInference({system:systemInstruction,input,mode:request.mode});
+  const usedModel=inference.model, raw=inference.text;
   const envelope = extractActionEnvelope(raw);
   const actions = envelope.actions.length ? await executeHeisenbergActions(envelope.actions, request.executionId) : [];
 
@@ -128,5 +101,6 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
     : /\bI(?:['’]ve| have)?\s+(?:created|updated|deleted|completed|initiated|approved|scheduled|started|saved)\b/i.test(envelope.message)
       ? "No application action was executed. I need a supported backend action before I can confirm a change."
       : envelope.message || "No application action was executed.";
-  return { message: responseMessage, model: usedModel, generatedAt: new Date().toISOString(), actions };
+  const {text:_rawText,...metrics}=inference;
+  return { message: responseMessage, model: usedModel, generatedAt: new Date().toISOString(), actions, inference:metrics };
 }

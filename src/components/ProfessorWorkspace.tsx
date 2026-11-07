@@ -94,6 +94,25 @@ function PersonalProfessorWorkspace({
     if (open && !locked.current) void refresh();
   }, [open]); // Load only on explicit workspace open.
   useEffect(() => {
+    if (!open || !thread?.id) return;
+    const id = thread.id;
+    let active = true, pending = false;
+    const poll = async () => {
+      if (pending || locked.current || document.visibilityState !== "visible") return;
+      pending = true;
+      const version = refreshVersion.current;
+      try {
+        const next = await api<Conversation>(`/api/conversations/${id}`);
+        if (active && !locked.current && version === refreshVersion.current) {
+          setThread(current => current?.id === id && next.updatedAt > current.updatedAt ? next : current);
+        }
+      } catch { /* Keep the visible history and draft during temporary outages. */ }
+      finally { pending = false; }
+    };
+    const timer = window.setInterval(() => void poll(), 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [open, thread?.id]);
+  useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [thread?.messages.length, sending]);
 

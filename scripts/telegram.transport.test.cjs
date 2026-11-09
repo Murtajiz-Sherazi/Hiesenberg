@@ -2,6 +2,17 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const {createLoader}=require('./test-loader.cjs');
+test('live inference endpoint accepts chat-completion output and exposes only safe failure diagnostics',async()=>{
+ const worker=createLoader()('cloudflare/worker.ts').default;
+ const text='{"send":true,"topic":"supplier","urgency":"normal","message":"How did it go?"}';
+ const env={HEISENBERG_WORKER_SECRET:'b'.repeat(64),HEISENBERG_WORKERS_AI_FREE_VERIFIED:'true',AI:{run:async()=>({object:'chat.completion',choices:[{message:{content:text}}],usage:{prompt_tokens:100,completion_tokens:20}})}};
+ const request=()=>new Request('https://staging.test/inference',{method:'POST',headers:{Authorization:'Bearer '+env.HEISENBERG_WORKER_SECRET,'Content-Type':'application/json'},body:JSON.stringify({system:'Scheduled review',input:'Synthetic supplier commitment'})});
+ let response=await worker.fetch(request(),env,{waitUntil:()=>{}});
+ assert.equal(response.status,200);assert.equal((await response.json()).text,text);
+ env.AI.run=async()=>{throw Error('Rate limit reached with secret-private-data');};
+ response=await worker.fetch(request(),env,{waitUntil:()=>{}});
+ assert.equal(response.status,503);const data=await response.json();assert.equal(data.code,'provider_quota');assert.doesNotMatch(JSON.stringify(data),/secret-private-data/);
+});
 test('Telegram webhook requires its secret, accepts only the setup private chat and hashes one-time linking codes',async()=>{
  const calls=[],pending=[];
  const worker=createLoader({overrides:{'../src/lib/accounts/database':{accountRPC:async(name,body)=>{calls.push({name,body});return name==='hb_telegram_receive'?{accepted:true}:null;}}}})('cloudflare/worker.ts').default;

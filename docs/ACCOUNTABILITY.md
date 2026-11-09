@@ -37,3 +37,11 @@ Local tests do not prove live model judgment, Worker execution time or productio
 - Both deployment flags and the owner setting are enabled. Dubai 09:00–22:00 work window; 00:00–08:00 quiet; six/day; minimum 120 minutes. Legacy unrequested Tuesday day off removed at activation.
 - Live checks: website login 200, unauthenticated account API 401, Worker database readiness 200/authorized, existing Telegram webhook matches production with no pending updates, wake accepted and sync completed. Free Workers AI returned valid structured JSON for a synthetic review. No synthetic Telegram message or user goal was created.
 - The first review is eligible around 16:40 Dubai on 2026-11-09, based on the latest recorded conversation at 14:39. No real proactive delivery or subsequent user reply was observed during rollout; do not represent those as verified.
+
+## Delivery repair — 2026-11-09
+
+At 18:08 Dubai the owner reported no follow-up. The cron was active and reviews had reserved usage, but the AI adapter rejected chat-completion-shaped responses because it only read the native response field. The adapter now accepts native text and choices[0].message.content (including text parts), with regression coverage through the authenticated inference endpoint. Tool-call payloads are never executed or accepted as text.
+
+The Worker now bounds model inference to 45 seconds and reports safe provider failure categories and review stages, without logging prompts or response content. A manually triggered overdue review using the real account context generated and queued a contextual message; the normal delivery Worker recorded Telegram message 33 as delivered at 18:19:08 Dubai. This verifies a real reviewed message and delivery, not a synthetic test notification. Subsequent natural cron generation and the owner reply remain separate observations.
+
+Repair Worker version: af81bfaf-4409-426e-b20c-0dcb274a946c. Typecheck and all 69 tests passed. No website release, goal/task mutation or schema change was needed for this repair.

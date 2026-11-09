@@ -7,6 +7,7 @@ import type { InferenceRequest, InferenceResult } from "../src/ai/inference";
 import { processProfessorMessage } from "../src/application/professorConversation";
 import { getConversation } from "../src/application/conversations";
 import { reviewAccountability } from "../src/application/accountabilityReview";
+import { workersAIText } from "../src/ai/workersAIResponse";
 import { parseTelegramUpdate, splitTelegramText } from "../src/omnipresence/policy";
 
 type Env = {
@@ -19,6 +20,17 @@ type Env = {
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+export function inferenceFailureCode(error: unknown) {
+  const message = error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : "";
+  if (/quota|neurons|daily limit|rate limit|too many requests/i.test(message)) return "provider_quota";
+  if (/context|token.*limit|maximum.*token|too long|input.*large/i.test(message)) return "provider_context_limit";
+  if (/timeout|timed out|abort/i.test(message)) return "provider_timeout";
+  if (/Free AI unavailable/i.test(message)) return "free_allocation_disabled";
+  if (/Invalid context/i.test(message)) return "invalid_context";
+  if (/Incomplete inference/i.test(message)) return "incomplete_response";
+  const code = /(?:error|code)[:\s]+(\d{3,6})\b/i.exec(message)?.[1];
+  return code ? `provider_error_${code}` : "provider_unavailable";
+}
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 function equal(a: string | null, b: string) {
   if (!a || !b || b.length < 32 || a.length > 300) return false;
@@ -36,9 +48,18 @@ async function inference(env: Env, request: InferenceRequest): Promise<Inference
   if (env.HEISENBERG_WORKERS_AI_FREE_VERIFIED !== "true") throw Error("Free AI unavailable");
   if (typeof request.system !== "string" || typeof request.input !== "string" || Buffer.byteLength(request.system + request.input) > 120000) throw Error("Invalid context");
   const start = Date.now();
-  const data = await env.AI.run(MODEL, { messages: [{ role: "system", content: request.system }, { role: "user", content: request.input }], max_tokens: 2048 });
-  if (typeof data.response !== "string" || !data.response.trim() || data.response.length > 64000) throw Error("Incomplete inference");
-  return { text: data.response, provider: "workers_ai", model: MODEL, elapsedMs: Date.now() - start, inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const data = await Promise.race([
+    env.AI.run(MODEL, { messages: [{ role: "system", content: request.system }, { role: "user", content: request.input }], max_tokens: 2048 }),
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("Inference timeout")), 45000); }),
+  ]).finally(() => clearTimeout(timer));
+  const responseText = workersAIText(data);
+  if (!responseText || responseText.length > 64000) {
+    const error = new Error("Incomplete inference") as Error & { diagnostic?: unknown };
+    error.diagnostic = { fields: Object.keys(data), responseType: typeof data.response, characters: data.response?.length ?? 0, inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens };
+    throw error;
+  }
+  return { text: responseText, provider: "workers_ai", model: MODEL, elapsedMs: Date.now() - start, inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens };
 }
 async function deliver(env: Env, limit = 8) {
   const worker = hash(env.HEISENBERG_WORKER_SECRET);
@@ -75,7 +96,7 @@ async function drain(env: Env, count = 2) {
         if (job.kind === "inbound") await processProfessorMessage({ threadId: info.threadId, requestId: job.id, message: job.payload.message!, mode: "fast" });
         if ((job.kind === "sync" || job.kind === "review") && env.HEISENBERG_ACCOUNTABILITY_READY === "true") {
           // Review failures must not block ordinary web/Telegram conversation mirroring.
-          try { await reviewAccountability(info.threadId); } catch { console.log('{"event":"accountability_review_failed"}'); }
+          try { await reviewAccountability(info.threadId); } catch (error) { console.log(JSON.stringify({event:"accountability_review_failed",code:inferenceFailureCode(error)})); }
         }
         if (job.kind === "review") return;
         const thread = await getConversation(info.threadId);
@@ -125,7 +146,7 @@ export default {
     if (path === "/wake") { ctx.waitUntil((async () => { try { await accountRPC("hb_omni_tick", { p_worker: hash(env.HEISENBERG_WORKER_SECRET) }); await safeDrain(env); } catch { /* Cron recovers. */ } })()); return Response.json({ accepted: true }); }
     if (path === "/inference") {
       try { return Response.json(await inference(env, await boundedJson(request) as InferenceRequest)); }
-      catch { return Response.json({ error: "Free AI unavailable" }, { status: 503 }); }
+      catch (error) { return Response.json({ error: "Free AI unavailable", code: inferenceFailureCode(error), diagnostic: error instanceof Error ? (error as Error & { diagnostic?: unknown }).diagnostic : undefined }, { status: 503 }); }
     }
     return new Response("Not found", { status: 404 });
   },

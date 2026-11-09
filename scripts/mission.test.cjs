@@ -10,7 +10,10 @@ test('action contracts reject malformed proposals, deny unknown actions and dedu
   const actions = [{ action: 'create_goal', args: { name: 'Only once' } }];
   const first = await engine.executeHeisenbergActions(actions, 'request-1');
   const second = await engine.executeHeisenbergActions(actions, 'request-1');
-  assert.equal(first[0].status, 'executed');
+  assert.equal(first[0].status, 'approval_required');
+  assert.equal(state().data.goals.length, 0);
+  assert.equal(first[0].approvalId, second[0].approvalId);
+  await load('src/application/protectedActions.ts').decideProtectedAction(first[0].approvalId, 'approved');
   assert.equal(first[0].objectId, second[0].objectId);
   assert.equal(state().data.goals.length, 1);
   assert.equal((await engine.executeHeisenbergActions([{ action: 'disable_security' }]))[0].status, 'denied');
@@ -24,8 +27,13 @@ test('deduplicated actions still bind every alias for dependent operations', asy
     {action:'create_goal',alias:'second',args:{name:'One shared goal'}},
     {action:'create_mini_goal',args:{goalId:'$second',name:'Linked milestone'}},
   ],'alias-replay-test');
+  assert.equal(state().data.goals.length,0);
+  const {decideProtectedAction}=load('src/application/protectedActions.ts');
+  await assert.rejects(decideProtectedAction(results[2].approvalId,'approved'),/parent proposal/);
+  await decideProtectedAction(results[0].approvalId,'approved');
+  await decideProtectedAction(results[2].approvalId,'approved');
   assert.equal(state().data.goals.length,1);
-  assert.equal(results[2].status,'executed');
+  assert.equal(results[2].status,'approval_required');
   assert.equal(state().data.miniGoals[0].goalId,state().data.goals[0].id);
 });
 test('protected goal actions remain pending until owner route verification, execute atomically and reject replay', async () => {
@@ -72,8 +80,11 @@ test('failed multi-step AI actions roll back to their savepoint and preserve ear
   state().data.settings = [{id:'jobs',key:'heisenberg.autonomy.jobs',value:JSON.stringify(Array.from({length:250},(_,i)=>({id:String(i),status:'queued',attempts:0,researchId:String(i)}))),updatedAt:''}];
   const { executeHeisenbergActions } = load('src/ai/actionEngine.ts');
   const results = await executeHeisenbergActions([{action:'create_goal',args:{name:'Keep this'}},{action:'create_research_project',args:{title:'Queue full'}}], 'savepoint-test');
-  assert.equal(results[0].status, 'executed');
-  assert.equal(results[1].status, 'failed');
+  assert.equal(results[0].status, 'approval_required');
+  const {decideProtectedAction}=load('src/application/protectedActions.ts');
+  await decideProtectedAction(results[0].approvalId,'approved');
+  await assert.rejects(decideProtectedAction(results[1].approvalId,'approved'));
+  assert.equal(state().data.approvals.find(a=>a.id===results[1].approvalId).status,'pending');
   assert.equal(state().data.goals.length, 1);
   assert.equal(state().data.researchProjects.length, 0);
 });
@@ -133,13 +144,13 @@ test('deletion requires approval, binds cascade scope, rejects stale approvals a
   const { decideProtectedAction } = load('src/application/protectedActions.ts');
   const goal = await service.createGoal({name:'Delete this'});
   const keep = await service.createGoal({name:'Keep this'});
-  const [mini] = await engine.executeHeisenbergActions([{action:'create_mini_goal',args:{goalId:goal.id,name:'Child'}}]);
-  const [task] = await engine.executeHeisenbergActions([{action:'create_task',args:{miniGoalId:mini.objectId,name:'Task'}}]);
+  const mini = await service.createMiniGoal({goalId:goal.id,name:'Child'});
+  const task = await service.createTask({miniGoalId:mini.id,name:'Task',weight:10});
   const request = () => engine.executeHeisenbergActions([{action:'delete_data',args:{objectType:'goal',objectId:goal.id}}]);
   const [first] = await request();
   assert.equal(first.status,'approval_required');
   assert.equal(state().data.goals.length,2);
-  await service.updateTask(task.objectId,{name:'Changed after proposal'});
+  await service.updateTask(task.id,{name:'Changed after proposal'});
   await assert.rejects(decideProtectedAction(first.approvalId,'approved'),/scope changed/);
   assert.equal(state().data.goals.length,2);
   const [second] = await request();

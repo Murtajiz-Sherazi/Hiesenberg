@@ -5,6 +5,7 @@ export const ACTION_FIELDS: Record<string, string[]> = {
   list_pending_approvals: [], list_notifications: [],
   list_research: [], get_research_report: ["researchId"],
   create_goal: ["name"], create_mini_goal: ["goalId", "name"], create_task: ["miniGoalId", "name"],
+  update_mini_goal: ["miniGoalId"],
   update_goal: ["goalId"], update_task: ["taskId"], start_task: ["taskId"], complete_task: ["taskId"], block_task: ["taskId", "reason"],
   create_idea: ["name"], capture_inbox_item: ["title"], create_research_project: ["title"],
   add_research_finding: ["researchId", "title", "content"], add_research_source: ["researchId", "title"],

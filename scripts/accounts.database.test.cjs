@@ -179,11 +179,12 @@ test("real PostgreSQL migration, legacy login, user/demo isolation, revocation, 
         const [goal] = await engine.executeHeisenbergActions([
           { action: "create_goal", args: { name: `Private ${label}` } },
         ]);
-        await engine.executeHeisenbergActions([
+        const approvedGoal = await modules("src/application/protectedActions.ts").decideProtectedAction(goal.approvalId,"approved");
+        const proposals = await engine.executeHeisenbergActions([
           {
             action: "create_mini_goal",
             alias: "m",
-            args: { goalId: goal.objectId, name: "Private stage" },
+            args: { goalId: approvedGoal.executionObjectId, name: "Private stage" },
           },
           {
             action: "create_task",
@@ -198,6 +199,7 @@ test("real PostgreSQL migration, legacy login, user/demo isolation, revocation, 
             args: { title: `Research ${label}` },
           },
         ]);
+        for (const proposal of proposals) await modules("src/application/protectedActions.ts").decideProtectedAction(proposal.approvalId,"approved");
         await conversations.createConversation(`Private conversation ${label}`);
       });
     const goalsA = await run(a, () => repository.listGoals()),
@@ -217,7 +219,8 @@ test("real PostgreSQL migration, legacy login, user/demo isolation, revocation, 
         { action: "complete_task", args: { taskId: foreignTask.id } },
       ]),
     );
-    assert.equal(blocked[0].status, "failed");
+    assert.equal(blocked[0].status, "approval_required");
+    await assert.rejects(run(a,()=>modules("src/application/protectedActions.ts").decideProtectedAction(blocked[0].approvalId,"approved")));
     assert.equal(
       (await run(a, () => conversations.listConversations())).length,
       1,

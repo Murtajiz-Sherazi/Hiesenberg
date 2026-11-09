@@ -6,7 +6,7 @@ export type AccountabilitySettings = {
 };
 export const DEFAULT_ACCOUNTABILITY: AccountabilitySettings = {
   enabled: false, timezone: "Asia/Dubai", intensity: "balanced", workStart: "09:00", workEnd: "22:00",
-  daysOff: [2], quietStart: "00:00", quietEnd: "08:00", dailyCap: 6, intervalMinutes: 90, priorityGoals: [],
+  daysOff: [], quietStart: "00:00", quietEnd: "08:00", dailyCap: 6, intervalMinutes: 120, priorityGoals: [],
 };
 export function validateSettings(value: unknown): AccountabilitySettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid accountability settings.");

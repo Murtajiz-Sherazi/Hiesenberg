@@ -1,7 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const {createLoader}=require('./test-loader.cjs');
 test('quiet hours, overnight windows, pause and Tuesday day off use the selected timezone',()=>{
  const p=createLoader()('src/omnipresence/policy.ts');
- const cfg={...p.DEFAULT_ACCOUNTABILITY,enabled:true};
+ const cfg={...p.DEFAULT_ACCOUNTABILITY,enabled:true,daysOff:[2]};
  assert.equal(p.canNotify(cfg,new Date('2026-11-09T23:00:00Z')),false);
  const t=p.localClock(new Date('2026-11-10T05:00:00Z'),'Asia/Dubai');assert.equal(t.weekday,2);assert.equal(t.time,'09:00');assert.ok(cfg.daysOff.includes(t.weekday));
  assert.equal(p.canNotify({...cfg,pauseUntil:'2026-11-11T00:00:00Z'},new Date('2026-11-10T08:00:00Z')),false);

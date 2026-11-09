@@ -6,6 +6,7 @@ import { withInference } from "../src/ai/inferenceContext";
 import type { InferenceRequest, InferenceResult } from "../src/ai/inference";
 import { processProfessorMessage } from "../src/application/professorConversation";
 import { getConversation } from "../src/application/conversations";
+import { reviewAccountability } from "../src/application/accountabilityReview";
 import { parseTelegramUpdate, splitTelegramText } from "../src/omnipresence/policy";
 
 type Env = {
@@ -14,6 +15,7 @@ type Env = {
   TELEGRAM_SETUP_USER_ID: string; TELEGRAM_SETUP_CHAT_ID: string;
   HEISENBERG_WORKER_SECRET: string; HEISENBERG_WORKERS_AI_FREE_VERIFIED: string;
   HEISENBERG_WEB_URL?: string; HEISENBERG_SERVICE_NAME?: string;
+  HEISENBERG_ACCOUNTABILITY_READY?: string;
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -71,11 +73,14 @@ async function drain(env: Env, count = 2) {
         const info = await accountRPC<{ threadId: string; mirrorAfter: string }>("hb_omni_job_info", proof);
         if (job.payload.threadId !== info.threadId) throw Error("Conversation changed");
         if (job.kind === "inbound") await processProfessorMessage({ threadId: info.threadId, requestId: job.id, message: job.payload.message!, mode: "fast" });
-        // Reviews remain disabled until the accountability evaluator is separately verified.
+        if ((job.kind === "sync" || job.kind === "review") && env.HEISENBERG_ACCOUNTABILITY_READY === "true") {
+          // Review failures must not block ordinary web/Telegram conversation mirroring.
+          try { await reviewAccountability(info.threadId); } catch { console.log('{"event":"accountability_review_failed"}'); }
+        }
         if (job.kind === "review") return;
         const thread = await getConversation(info.threadId);
         for (const message of thread.messages) {
-          if (message.status !== "sent" || Date.parse(message.createdAt) <= Date.parse(info.mirrorAfter) || (message.role === "user" && message.source === "telegram")) continue;
+          if (message.proactive || message.status !== "sent" || Date.parse(message.createdAt) <= Date.parse(info.mirrorAfter) || (message.role === "user" && message.source === "telegram")) continue;
           const text = `${message.role === "user" ? "You · web" : "Professor"}\n\n${message.content}`;
           await accountRPC("hb_omni_enqueue", { ...proof, p_key: `message:${thread.id}:${message.id}`, p_parts: splitTelegramText(text), p_proactive: false });
         }

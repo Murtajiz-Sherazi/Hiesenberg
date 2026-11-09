@@ -1799,6 +1799,18 @@ select:focus {
 .inline-form { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
 
 /* Continuous workspace and recorded activity */
+.telegram-connection { max-width: 860px; margin: 20px 0 72px; }
+.telegram-form { display: grid; gap: 18px; }
+.telegram-form > label, .followup-settings > label { display: grid; gap: 7px; min-width: 0; }
+.followup-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 10px; }
+.followup-settings legend { padding: 0 8px; }
+.followup-settings > p, .followup-settings > .followup-toggle, .followup-days { grid-column: 1 / -1; }
+.followup-settings > .followup-toggle, .followup-days label { display: flex; align-items: center; gap: 10px; }
+.telegram-form input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; accent-color: var(--gold); }
+.followup-days { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.followup-days > span { width: 100%; }
+.telegram-form .button { justify-self: start; }
+@media (max-width: 600px) { .followup-settings { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
 .workspace-section,.record-anchor,[id^="task-"],[id^="research-"]{scroll-margin-top:210px}
 .workspace-section{min-height:55vh;padding-bottom:64px}
 .workspace-divider{border-top:1px solid #b9915060;padding-top:48px;margin:20px 0 32px}

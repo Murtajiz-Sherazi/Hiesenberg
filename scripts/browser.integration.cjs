@@ -370,6 +370,29 @@ async function main() {
     await expect(page.getByRole("button",{name:"Retry saved message"})).toHaveCount(0);
     await page.unroute("**/api/ai/chat");
     await page.unroute("**/api/approvals");
+    const followupPage = await context.newPage();
+    let accountabilityReady = false, savedSettings;
+    const followupSettings = {enabled:false,timezone:'Asia/Dubai',intensity:'balanced',workStart:'09:00',workEnd:'22:00',daysOff:[],quietStart:'00:00',quietEnd:'08:00',dailyCap:6,intervalMinutes:120,priorityGoals:[]};
+    await followupPage.route('**/api/admin/telegram', async route => {
+      if (route.request().method() === 'POST') { savedSettings = route.request().postDataJSON(); return route.fulfill({json:{saved:true}}); }
+      return route.fulfill({json:{ready:true,accountabilityReady,settings:followupSettings,telegram:{linked:true},conversations:[],deliveries:[]}});
+    });
+    await followupPage.goto(base+'/connect/telegram');
+    await expect(followupPage.getByLabel('Enable proactive conversations')).toBeDisabled();
+    accountabilityReady = true;
+    await followupPage.getByRole('button',{name:'Refresh connection status'}).click();
+    await expect(followupPage.getByLabel('Enable proactive conversations')).toBeEnabled();
+    await followupPage.getByLabel('Enable proactive conversations').check();
+    await followupPage.getByLabel('Maximum proactive messages per day').fill('4');
+    await followupPage.getByLabel('Verify your Golden Key').fill('synthetic-key');
+    await followupPage.getByRole('button',{name:'Save follow-up settings'}).click();
+    await expect(followupPage.getByRole('status')).toHaveText('Follow-up settings saved.');
+    assert.equal(savedSettings.operation,'accountability');assert.equal(savedSettings.settings.enabled,true);assert.equal(savedSettings.settings.dailyCap,4);
+    await followupPage.screenshot({path:'artifacts/accountability-desktop.png',fullPage:true});
+    await followupPage.setViewportSize({width:390,height:844});
+    assert.equal(await followupPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'Follow-up controls fit mobile');
+    await followupPage.screenshot({path:'artifacts/accountability-mobile.png',fullPage:true});
+    await followupPage.close();
     await page.getByRole("button", { name: "Close chat", exact: true }).click();
     await page
       .getByRole("button", { name: "Reality Check", exact: true })

@@ -36,6 +36,7 @@ export interface HeisenbergTool
 
 const TOOL_DEFINITIONS: HeisenbergToolDefinition[] =
   [
+    { name: "update_mini_goal", description: "Propose changes to a mini-goal's name, description, target date or expected duration. The owner must approve the exact change.", category: "goal", parameters: { miniGoalId: "exact saved mini-goal ID", changes: "object: name?, description?, targetDate?, expectedDurationDays?" } },
     {
       name: "delete_data",
       description: "Request permanent deletion of a content record and linked descendants. Owner must review the scope and enter their Golden Key. Settings, credentials, approvals and security logs cannot be deleted.",

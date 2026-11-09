@@ -33,7 +33,7 @@ test('status question repairs an over-eager model before any goal or Inbox recor
 test('an explicit Inbox capture cannot authorize an unrelated goal or task',async()=>{
  const fixture=databaseFixture();fixture.load('src/ai/inference.ts').runInference=async()=>({text:'<heisenberg_actions>{"actions":[{"action":"capture_inbox_item","args":{"title":"Requested note"}},{"action":"create_goal","args":{"name":"Unrequested goal"}},{"action":"create_task","args":{"miniGoalId":"fake","name":"Unrequested task"}}]}</heisenberg_actions>',provider:'synthetic',model:'test',elapsedMs:0});
  const result=await fixture.load('src/ai/openaiClient.ts').chatWithProfessorHeisenberg({message:'Save a note to my inbox',executionId:'intent-inbox'});
- assert.equal(fixture.state().data.inboxItems.length,1);assert.equal(fixture.state().data.goals.length,0);assert.equal(fixture.state().data.tasks.length,0);assert.equal(result.actions.filter(a=>a.status==='denied').length,2);
+ assert.equal(fixture.state().data.inboxItems.length,0);assert.equal(result.actions[0].status,"approval_required");assert.equal(fixture.state().data.goals.length,0);assert.equal(fixture.state().data.tasks.length,0);assert.equal(result.actions.filter(a=>a.status==='denied').length,2);
 });
 test('runtime write scope denies model proposals even if a caller passes them directly',async()=>{
  const fixture=databaseFixture();const result=await fixture.load('src/ai/actionEngine.ts').executeHeisenbergActions([{action:'create_goal',args:{name:'Not authorized'}}],undefined,new Set());

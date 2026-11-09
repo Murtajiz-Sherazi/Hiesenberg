@@ -34,6 +34,7 @@ export function conversationMutationScope(message: string): ReadonlySet<string> 
     if (/^research\s+\S/.test(clause)) allowed.add("create_research_project");
     if (/^(?:update|change|edit|rename|set)\b/.test(clause)) {
       if (goal) allowed.add("update_goal");
+      if (mini) allowed.add("update_mini_goal");
       if (task) allowed.add("update_task");
       if (/^(?:ui |interface |display |assistant |motion |timezone|theme|preferences?)/.test(target)) allowed.add("set_ui_preference");
     }

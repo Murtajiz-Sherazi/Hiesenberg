@@ -8,7 +8,7 @@ Only account `owner` with account type `ADMIN` can link or use Telegram. The dat
 
 The live Worker is `heisenberg-omnipresence`; test infrastructure remains separate. Its database is production project `xcwzyqbkpomglhdwxayn`. Only the already verified private-chat identity is promoted into a new live `Telegram · Professor` conversation. Test goals and test messages are not copied. The additive migration preserves existing state and credentials.
 
-The website retains its existing Gemini configuration. Telegram uses the same Professor prompt, memory and action engine with Workers AI's free allocation. No paid fallback is enabled and no hosted Ollama server was purchased. Deletion and other protected actions continue to require approval in the website. Proactive accountability remains disabled pending its separate implementation.
+The website retains its existing Gemini configuration. Telegram uses the same Professor prompt, memory and action engine with Workers AI's free allocation. No paid fallback is enabled and no hosted Ollama server was purchased. Deletion and other protected actions continue to require approval in the website. Proactive accountability was deployed and enabled with owner approval on 2026-11-09. See `docs/ACCOUNTABILITY.md` for behavior, verification, current settings and rollback.
 
 ## Owner controls
 

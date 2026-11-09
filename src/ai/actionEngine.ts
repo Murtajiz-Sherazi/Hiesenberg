@@ -74,7 +74,7 @@ async function audit(result: HeisenbergActionResult, reason?: string) {
   });
 }
 
-async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Promise<HeisenbergActionResult> {
+export async function executeApprovedRecordAction(action: HeisenbergAction, aliases: AliasMap): Promise<HeisenbergActionResult> {
   const args = resolve(action.args ?? {}, aliases) as Record<string, unknown>;
   let data: any;
   let objectType: string | undefined;
@@ -84,6 +84,7 @@ async function executeAllowed(action: HeisenbergAction, aliases: AliasMap): Prom
     case "create_pattern": data = await service.createPattern({ title: text(args.title) ?? "", description: text(args.description) ?? "", polarity:"neutral", evidenceLevel:"hypothesis", confidence:numberValue(args.confidence) }); objectType="pattern"; break;
     case "get_research_report": data = await researchReport(text(args.researchId) ?? ""); break;
     case "list_goals": data = await service.listGoals(); break;
+    case "update_mini_goal": data = await service.updateMiniGoal(text(args.miniGoalId) ?? "", args.changes as Parameters<HeisenbergService["updateMiniGoal"]>[1]); objectType = "mini_goal"; break;
     case "get_goal": data = await service.getGoal(text(args.goalId) ?? ""); break;
     case "get_goal_progress": data = await service.getGoalProgressSummary(text(args.goalId) ?? ""); break;
     case "get_goal_accountability": data = await service.getGoalAccountability(text(args.goalId) ?? ""); break;
@@ -285,6 +286,7 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
     const previous = seen.get(fingerprint);
     if (previous) {
       if (action.alias && previous.objectId) aliases.set(action.alias, previous.objectId);
+      else if (action.alias && previous.approvalId) aliases.set(action.alias, `$approval:${previous.approvalId}`);
       results.push({ ...previous, alias: action.alias });
       continue;
     }
@@ -308,10 +310,11 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
         impact: deletion ? `Permanently deletes the target and linked content: ${JSON.stringify(deletion.counts)}. A changed scope requires a new approval.` : permission.reason,
         reversible: permission.reversible,
       });
-      result = { action: action.action, alias: action.alias, status: "approval_required", approvalId: approval.id, message: "Owner Golden Key authorization is required before this action can execute." };
+      if (action.alias) aliases.set(action.alias, `$approval:${approval.id}`);
+      result = { action: action.action, alias: action.alias, status: "approval_required", approvalId: approval.id, message: "Proposal saved; no record change has executed. Review the exact change in Professor → Approvals and approve or reject it there. Never send your Golden Key in chat." };
     } else {
       try {
-        result = await repository.runTransaction!(() => executeAllowed(action, aliases), true);
+        result = await repository.runTransaction!(() => executeApprovedRecordAction(action, aliases), true);
       } catch (error) {
         result = { action: action.action, alias: action.alias, status: "failed", message: error instanceof Error ? error.message : "Unknown action execution failure." };
       }

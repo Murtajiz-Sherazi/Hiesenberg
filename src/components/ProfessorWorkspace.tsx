@@ -420,7 +420,7 @@ function PersonalProfessorWorkspace({
           ) : (
             <div className="chat-messages">
               <p>
-                Protected actions require your Golden Key again. Approval and
+                Every Professor record change requires your approval and Golden Key. Approval and
                 execution are recorded together.
               </p>
               <label>

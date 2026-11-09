@@ -514,6 +514,7 @@ export interface ApprovalRequest {
   decisionReason?: string;
   expiresAt?: string;
   executedAt?: string;
+  executionObjectId?: string;
 }
 
 export interface Override {

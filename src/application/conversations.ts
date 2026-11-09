@@ -9,6 +9,7 @@ export type ChatMessage = {
   id: string; role: "user" | "assistant"; content: string; createdAt: string;
   status: "pending" | "sent" | "failed"; actions?: HeisenbergActionResult[];
   source?: "web" | "telegram";
+  proactive?: { topic: string; urgency: "normal" | "urgent"; anchor?: string };
 };
 export type Conversation = { id: string; title: string; createdAt: string; updatedAt: string; messages: ChatMessage[] };
 function key(id: string) {

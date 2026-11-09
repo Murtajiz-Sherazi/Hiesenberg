@@ -6,7 +6,21 @@ import {
   ConflictError,
 } from "@/application/heisenbergService";
 import { validateAction } from "@/ai/contracts";
+import { executeApprovedRecordAction } from "@/ai/actionEngine";
+import { evaluateAIActionPermission } from "@/ai/permissions";
+import { hasCapability, requireAccountContext } from "@/lib/accounts/context";
 const service = new HeisenbergService(repository);
+
+async function approvedReferences(value: unknown): Promise<unknown> {
+  if (typeof value === "string" && value.startsWith("$approval:")) {
+    const parent = await repository.getApproval(value.slice(10));
+    if (parent?.status !== "approved" || !parent.executedAt || !parent.executionObjectId) throw new ValidationError("Approve the parent proposal first. No changes executed.");
+    return parent.executionObjectId;
+  }
+  if (Array.isArray(value)) return Promise.all(value.map(approvedReferences));
+  if (value && typeof value === "object") return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([k,v]) => [k,await approvedReferences(v)])));
+  return value;
+}
 
 export async function decideProtectedAction(
   id: string,
@@ -28,6 +42,7 @@ export async function decideProtectedAction(
         status: "expired",
       });
     }
+    let executionObjectId: string | undefined;
     if (status === "approved") {
       let action: unknown;
       try {
@@ -38,6 +53,11 @@ export async function decideProtectedAction(
         );
       }
       validateAction(action);
+      action.args = await approvedReferences(action.args ?? {}) as Record<string, unknown>;
+      if (requireAccountContext().actor === "cloud" || !hasCapability("professor.actions")) throw new ValidationError("Approve record changes in the authenticated website.");
+      const target = String(action.args?.objectType ?? action.action);
+      if (!hasCapability(/memory/.test(target) ? "memory.write" : /research/.test(target) ? "research.execute" : "goals.write") || /"(?:deadline|targetDate)"\s*:/.test(JSON.stringify(action.args ?? {})) && !hasCapability("calendar.write")) throw new ValidationError("This account cannot execute this proposal.");
+      if (evaluateAIActionPermission(action.action).decision === "deny") throw new ValidationError("This operation is forbidden.");
       if (action.action === "delete_data") {
         if (typeof action.args?.scopeDigest !== "string")
           throw new ValidationError("Deletion approval has no verified scope.");
@@ -46,7 +66,7 @@ export async function decideProtectedAction(
           String(action.args.objectId),
           action.args.scopeDigest,
         );
-      } else {
+      } else if (["complete_goal", "reopen_goal", "put_goal_on_hold", "resume_goal"].includes(action.action)) {
         const goalId = action.args?.goalId;
         if (typeof goalId !== "string")
           throw new ValidationError("Missing goal ID.");
@@ -68,6 +88,9 @@ export async function decideProtectedAction(
               "This protected operation is unavailable. Nothing was executed.",
             );
         }
+      } else {
+        if (JSON.stringify(action.args ?? {}).includes('"$')) throw new ValidationError("Approve the parent record first, then request a proposal using its saved ID.");
+        executionObjectId = (await executeApprovedRecordAction(action, new Map())).objectId;
       }
     }
     const resolved = await service.decideApproval(id, status, reason);
@@ -75,6 +98,7 @@ export async function decideProtectedAction(
       ...resolved,
       expiresAt,
       executedAt: status === "approved" ? new Date().toISOString() : undefined,
+      executionObjectId,
     });
     await service.recordAuditEvent({
       type: "approval_decided",

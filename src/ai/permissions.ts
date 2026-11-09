@@ -128,9 +128,9 @@ export function evaluateAIActionPermission(
     return {
       action,
       risk: "low",
-      decision: "allow",
+      decision: "require_approval",
       reason:
-        "This is a low-risk and normally reversible system action.",
+        "The owner must approve the exact proposed record change before execution.",
       reversible: true,
     };
   }

@@ -5,7 +5,7 @@ import { repository } from "@/infrastructure/jsonFileRepository";
 import { reserveAICall } from "@/application/aiBudget";
 import { withMemoryOrigin } from "@/lib/accounts/memoryOrigin";
 import { applyConversationApproval } from "@/application/conversationApprovals";
-import { requireAccountContext } from "@/lib/accounts/context";
+import { requireAccountContext, hasCapability } from "@/lib/accounts/context";
 import { saveDialogueNotes, continuityForTurn } from "@/application/dialogueMemory";
 
 export type ProfessorPhase = "saving" | "retrieving" | "thinking" | "confirming" | "saved";
@@ -51,7 +51,7 @@ export async function processProfessorMessage(
       goalId: input.goalId,
       executionId,
       mode: input.mode,
-      conversationProposals: requireAccountContext().actor==="cloud",
+      conversationProposals: hasCapability("professor.actions") && requireAccountContext().account.account_type!=="DEMO",
     }));
     progress("confirming");
     const updated = await repository.runTransaction!(async()=>{

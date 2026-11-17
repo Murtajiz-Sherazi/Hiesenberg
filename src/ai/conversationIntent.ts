@@ -4,6 +4,7 @@ export function conversationMutationScope(message: string): ReadonlySet<string> 
   const clean = message.toLowerCase().replace(/```[\s\S]*?```|`[^`]*`|"[^"\n]*"|(?:^|\s)'[^'\n]+'/g, " ").replace(/^>.*$/gm, " ");
   const clauses = clean.split(/[;\n]|\.\s+|\band\s+(?:then\s+)?(?=(?:please\s+)?(?:create|add|make|save|capture|remember|update|change|edit|rename|delete|remove|complete|mark|start|reopen|resume|block|research)\b)/);
   for (let clause of clauses) {
+    clause=clause.trim().replace(/^(?:(?:okay|ok|perfect|sounds good|yes|great)[,:\s]+)+/i,"");
     clause = clause.trim().replace(/^(?:please\s+|(?:can|could|would|will) you\s+(?:please\s+)?|i (?:want|need) you to\s+|go ahead and\s+)/, "");
     if (/^(?:do not|don't|dont|never|stop|how|what|why|when|where|should|tell|show|explain|summari[sz]e|give|update\s+(?:me|us|on|about))\b/.test(clause)) continue;
     const create = /^(?:create|add|make|set up|save|record|log|capture)\b/.test(clause);

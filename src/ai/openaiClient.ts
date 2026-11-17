@@ -1,4 +1,5 @@
 import { CONVERSATION_IDENTITY } from "@/ai/conversationIdentity";
+import { deniesRecordCapabilities } from "@/ai/capabilityIntegrity";
 import { dialogueContext, extractDialogueNotes } from "@/application/dialogueMemory";
 import { ACTION_FIELDS } from "@/ai/contracts";
 import { PROFESSOR_PARTNERSHIP } from "@/ai/partnership";
@@ -126,6 +127,13 @@ export async function chatWithProfessorHeisenberg(request: HeisenbergChatRequest
   let inference = await runInference({system:systemInstruction,input,mode:request.mode,task:routine?"routine":"general"});
   let notes=extractDialogueNotes(inference.text);
   let envelope = extractActionEnvelope(notes.message);
+  const explicitlyRequested=conversationMutationScope(message);
+  if(request.conversationProposals && !envelope.actions.some(a=>!isReadAction(a.action)) && (deniesRecordCapabilities(envelope.message)||explicitlyRequested.size>0)) {
+    inference=await runInference({system:systemInstruction+"\nRUNTIME CORRECTION: The previous draft omitted an available backend action or falsely denied record access. You ARE connected to the advertised goal/task tools. For the current explicit create/update request, emit a valid exact action proposal envelope for the discussed records, using aliases for parents. Do not claim anything is saved before approval. If the user only asks whether you can execute, answer yes for the supported operations and explain the approval step without creating unsolicited records. Never claim external account registration is available.",input,mode:request.mode,task:"general"});
+    notes=extractDialogueNotes(inference.text);envelope=extractActionEnvelope(notes.message);
+    if(deniesRecordCapabilities(envelope.message))envelope.message="I can create and update your saved Heisenberg goals, mini-goals and tasks through the connected backend. I show the exact changes for your approval, then the runtime saves them. Deletion and sensitive actions need website verification. Nothing has been saved by this reply.";
+    if(explicitlyRequested.size>0&&!envelope.actions.some(a=>!isReadAction(a.action)))envelope.message="The goal/task backend is connected, but this response did not produce an executable proposal. No records were changed. I need to produce the exact changes for approval rather than merely describe a plan.";
+  }
   if (readOnly && envelope.actions.some(action => !isReadAction(action.action))) {
     // Repair an over-eager model response before any action, including reads, can execute.
     inference = await runInference({system:systemInstruction+"\nYour previous response proposed an unauthorized write. Answer the original question directly. No action envelope, no claims of saving or changing records.",input,mode:request.mode,task:"general"});

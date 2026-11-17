@@ -55,3 +55,25 @@ test('ordinary conversation remembers user context even when the model emits no 
  assert.ok(memory.some(m=>m.text.includes('four hours')));
  assert.equal(f.state().data.goals.length,0,'remembering a conversation never creates an unapproved goal');
 });
+
+test('web and Telegram both repair capability denial into a real proposal, then save only after approval',async()=>{
+ for(const actor of ['web','cloud']){
+  const f=databaseFixture({actor}),chat=f.load('src/application/conversations.ts'),thread=await chat.createConversation();let calls=0;
+  f.load('src/ai/inference.ts').runInference=async request=>{
+   calls++;assert.match(request.system,/connected to the Heisenberg record-management backend/);
+   return {text:calls===1?"I don't have direct access to your goal management system.":'<heisenberg_actions>{"actions":[{"action":"create_goal","args":{"name":"Portfolio and LinkedIn","targetDate":"2026-12-01"}}]}</heisenberg_actions>',provider:'synthetic',model:'test',elapsedMs:1};
+  };
+  const process=f.load('src/application/professorConversation.ts').processProfessorMessage;
+  const result=await process({threadId:thread.id,requestId:randomUUID(),message:'perfect, create the goal',mode:'fast'});
+  assert.equal(calls,2);assert.equal(result.actions[0].status,'approval_required');assert.equal(f.state().data.goals.length,0);assert.match(result.message,/2026-12-01/);
+  const saved=await process({threadId:thread.id,requestId:randomUUID(),message:'yes, save it',mode:'fast'});
+  assert.match(saved.message,/Saved/);assert.equal(f.state().data.goals.length,1);assert.equal(f.state().data.goals[0].name,'Portfolio and LinkedIn');assert.equal(calls,2,'approval executes without another model call');
+ }
+});
+
+test('capability integrity distinguishes our goal backend from unsupported external account registration',()=>{
+ const f=databaseFixture(),{deniesRecordCapabilities}=f.load('src/ai/capabilityIntegrity.ts');
+ assert.equal(deniesRecordCapabilities("I don't have direct access to your goal management system."),true);
+ assert.equal(deniesRecordCapabilities('I cannot create goals.'),true);
+ assert.equal(deniesRecordCapabilities('I cannot create a LinkedIn account directly; I can create goals and tasks in Heisenberg.'),false);
+});

@@ -52,7 +52,14 @@ async function perform(request: Request) {
     );
   let payload;
   try {
-    payload = await administrativePayload(body.operation, body);
+    let targetType: "USER" | "DEMO" | undefined;
+    if(body.operation==="rotate") {
+      const directory=await accountRPC<{accounts:Array<{id:string;account_type:string}>}>("hb_admin_directory",proof);
+      const target=directory.accounts.find(a=>a.id===body.target);
+      if(!target||target.account_type==="ADMIN")throw Error("Choose a USER or DEMO account to rotate.");
+      targetType=target.account_type==="DEMO"?"DEMO":"USER";
+    }
+    payload = await administrativePayload(body.operation, body,targetType);
   } catch (error) {
     return NextResponse.json(
       {

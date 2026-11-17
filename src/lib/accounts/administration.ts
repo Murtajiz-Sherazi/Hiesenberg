@@ -5,6 +5,7 @@ import { demoState } from "@/application/demo";
 export async function administrativePayload(
   operation: string,
   input: Record<string, unknown>,
+  targetType?: "USER" | "DEMO",
 ) {
   if (
     ![
@@ -76,7 +77,7 @@ export async function administrativePayload(
     }
   }
   if (operation === "create" || operation === "rotate")
-    result.credential = await hashCredential(input.chosenKey as string);
+    result.credential = await hashCredential(input.chosenKey as string, operation==="create"&&input.account_type==="DEMO" || operation==="rotate"&&targetType==="DEMO" ? "DEMO" : "USER");
   if (operation === "reset_demo") result.seed = demoState();
   return result;
 }

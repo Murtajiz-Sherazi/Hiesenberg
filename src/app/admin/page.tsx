@@ -366,8 +366,7 @@ export default function Administration() {
                       onChange={(e) => setChosenKey(e.target.value)}
                     />
                     <small>
-                      12–128 characters with varied upper/lowercase letters,
-                      numbers and symbols. Keys are never displayed or stored in
+                      {(operation==="create"?kind:data?.accounts.find(a=>a.id===target)?.account_type)==="DEMO" ? "Demo keys: 12–128 characters; mixed character types are optional. " : "12–128 characters with varied upper/lowercase letters, numbers and symbols. "}Keys are never displayed or stored in
                       plaintext. Deliver the chosen key privately yourself.
                     </small>
                   </label>

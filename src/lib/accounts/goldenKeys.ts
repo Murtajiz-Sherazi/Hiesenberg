@@ -18,31 +18,32 @@ export function lookupDigest(key: string): string {
     throw new Error("Credential lookup is not configured.");
   return createHmac("sha256", pepper).update(key).digest("hex");
 }
-export function assertStrongKey(key: unknown): asserts key is string {
+export function assertStrongKey(key: unknown, accountType: "USER" | "DEMO" = "USER"): asserts key is string {
+  const demo=accountType==="DEMO";
   if (
     typeof key !== "string" ||
     key.length < 12 ||
     key.length > 128 ||
     key.trim() !== key ||
-    new Set(key).size < 10 ||
+    new Set(key).size < (demo ? 4 : 10) ||
     /(password|golden.?key|heisenberg|qwerty|123456|letmein|changeme|demo.?key)/i.test(
       key,
     ) ||
     /(.{1,8})\1\1/.test(key) ||
-    !/[a-z]/.test(key) ||
+    !demo && (!/[a-z]/.test(key) ||
     !/[A-Z]/.test(key) ||
     !/[0-9]/.test(key) ||
-    !/[^a-zA-Z0-9]/.test(key)
+    !/[^a-zA-Z0-9]/.test(key))
   ) {
     throw new Error(
-      "Choose 12–128 characters with varied letters, numbers and symbols; common or repetitive keys are not accepted.",
+      demo ? "Choose a demo key of 12–128 characters. Common or highly repetitive keys are not accepted; mixed character types are optional." : "Choose 12–128 characters with varied letters, numbers and symbols; common or repetitive keys are not accepted.",
     );
   }
   if (verifyGoldenKey(key))
     throw new Error("This Golden Key cannot be registered.");
 }
-export async function hashCredential(key: string) {
-  assertStrongKey(key);
+export async function hashCredential(key: string, accountType: "USER" | "DEMO" = "USER") {
+  assertStrongKey(key,accountType);
   const salt = randomBytes(24).toString("hex");
   const hash = (await derive(key, salt, 64, {
     N: 32768,

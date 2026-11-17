@@ -7,7 +7,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "ai": { "binding": "AI" },
-  "triggers": { "crons": ["*/5 * * * *"] },
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": false },
   "vars": {
     "HEISENBERG_SERVICE_NAME": "heisenberg-production",

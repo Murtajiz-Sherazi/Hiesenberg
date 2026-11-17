@@ -24,8 +24,10 @@ test('follow-ups obey local windows, urgency, unanswered limits and reset after 
  assert.equal(reviewDue(settings,thread,now),false,'three unanswered contacts stop escalation');
  thread.messages.push({...user,id:'answer',createdAt:'2026-11-09T07:30:00Z'});
  assert.equal(reviewDue(settings,thread,now),true,'reply resets unanswered count');
- thread.messages.push({...user,id:'inflight',status:'pending'});
+ thread.messages.push({...user,id:'inflight',status:'pending',createdAt:now.toISOString()});
  assert.equal(reviewDue(settings,thread,now),false);
+ thread.messages.at(-1).createdAt='2026-11-09T09:58:00Z';
+ assert.equal(reviewDue(settings,thread,now),true,'a cancelled stale pending message cannot silence reviews indefinitely');
  assert.equal(parseReview('{"send":false}').send,false);
  assert.throws(()=>parseReview('{"send":true,"topic":"x","urgency":"normal","message":"<heisenberg_actions>bad</heisenberg_actions>"}'));
  assert.throws(()=>parseReview('{"send":true,"topic":"x","urgency":"invented","message":"x"}'));
@@ -64,9 +66,9 @@ test('scheduled inference receives commitment evidence, cannot mutate records an
    throw Error('Unexpected RPC '+name);
   }},
   '@/application/conversations':{getConversation:async()=>({id:threadId,messages:history})},
-  '@/ai/contextBuilder':{buildHeisenbergContext:async()=>({goals:[]}),serializeHeisenbergContext:()=>'{"goals":[]}'},
+  '@/ai/contextBuilder':{buildHeisenbergContext:async()=>({goals:[]}),serializeHeisenbergContext:()=>'{"goals":[]}',serializeConversationContext:()=>'{"goals":[]}'},
   '@/application/aiBudget':{reserveAICall:async()=>{budgets++;}},
-  '@/infrastructure/jsonFileRepository':{repository:{}},
+  '@/infrastructure/jsonFileRepository':{repository:{runTransaction:async fn=>fn()}},
   '@/application/heisenbergService':{HeisenbergService:class{async listSettings(){return [];}async listMemories(){return [];}}},
   '@/domain/memoryKnowledge':{exclusionsFrom:()=>[],sourceExcluded:()=>excluded},
   '@/ai/inference':{runInference:async request=>{calls++;assert.match(request.input,/supplier tomorrow/);assert.match(request.system,/No action tools/);return {text:response};}},

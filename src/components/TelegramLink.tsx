@@ -36,7 +36,7 @@ export function TelegramLink() {
   return <section className="panel telegram-connection" aria-label="Telegram connection">
     <h3>Professor on Telegram</h3>
     <p>{status?.telegram.linked ? "Linked to one conversation." : "Connect one conversation to your private Telegram chat."} New messages are shared with Telegram and the configured AI provider. Existing history stays in Heisenberg.</p>
-    <p>Golden Key verification stays here. Never send your key to the bot. All Professor record changes require approval in Heisenberg.</p>
+    <p>Approve exact ordinary proposals by replying “yes, save it” in the linked conversation. Deletion and sensitive changes require website verification. Never send your Golden Key to the bot.</p>
     <form className="telegram-form" onSubmit={act}>
       <label>Conversation <select value={thread} onChange={e => setThread(e.target.value)} disabled={busy}>
         <option value="new">Create a Telegram conversation</option>

@@ -420,8 +420,7 @@ function PersonalProfessorWorkspace({
           ) : (
             <div className="chat-messages">
               <p>
-                Every Professor record change requires your approval and Golden Key. Approval and
-                execution are recorded together.
+                Ordinary proposals can be approved in the same conversation. Deletion and sensitive changes require your Golden Key here. Approval and execution are recorded together.
               </p>
               <label>
                 Golden Key

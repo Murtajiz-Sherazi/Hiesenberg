@@ -1,4 +1,6 @@
 import { requireAccountContext, hasCapability } from "@/lib/accounts/context";
+import { createHash } from "node:crypto";
+import { memoryOrigin } from "@/lib/accounts/memoryOrigin";
 import type { Capability } from "@/domain/accounts";
 import { HeisenbergService, ValidationError } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
@@ -24,6 +26,7 @@ export type HeisenbergActionResult = {
   objectType?: string;
   objectId?: string;
   approvalId?: string;
+  proposalDigest?: string;
   message: string;
   data?: unknown;
 };
@@ -310,8 +313,10 @@ export async function executeHeisenbergActions(actions: HeisenbergAction[], exec
         impact: deletion ? `Permanently deletes the target and linked content: ${JSON.stringify(deletion.counts)}. A changed scope requires a new approval.` : permission.reason,
         reversible: permission.reversible,
       });
+      const origin=memoryOrigin();
+      if(origin?.threadId&&origin.messageId)await repository.updateApproval({...approval,conversationId:origin.threadId,proposalMessageId:origin.messageId});
       if (action.alias) aliases.set(action.alias, `$approval:${approval.id}`);
-      result = { action: action.action, alias: action.alias, status: "approval_required", approvalId: approval.id, message: "Proposal saved; no record change has executed. Review the exact change in Professor → Approvals and approve or reject it there. Never send your Golden Key in chat." };
+      result = { action: action.action, alias: action.alias, status: "approval_required", approvalId: approval.id, proposalDigest:createHash("sha256").update(approval.proposedChange).digest("hex"), data:{proposal:JSON.parse(approval.proposedChange)}, message: permission.risk==="low" ? "Proposal only; no record change executed. Reply ‘yes, save it’ to approve these exact ordinary changes, or ‘no’ to reject them." : "This proposal requires stronger verification in Professor → Approvals. Never send your Golden Key in chat." };
     } else {
       try {
         result = await repository.runTransaction!(() => executeApprovedRecordAction(action, aliases), true);

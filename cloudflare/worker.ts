@@ -51,7 +51,7 @@ async function inference(env: Env, request: InferenceRequest): Promise<Inference
   let timer: ReturnType<typeof setTimeout> | undefined;
   const data = await Promise.race([
     env.AI.run(MODEL, { messages: [{ role: "system", content: request.system }, { role: "user", content: request.input }], max_tokens: 2048 }),
-    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("Inference timeout")), 45000); }),
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("Inference timeout")), 20000); }),
   ]).finally(() => clearTimeout(timer));
   const responseText = workersAIText(data);
   if (!responseText || responseText.length > 64000) {
@@ -81,38 +81,56 @@ async function deliver(env: Env, limit = 8) {
 }
 async function drain(env: Env, count = 2) {
   const worker = hash(env.HEISENBERG_WORKER_SECRET);
-  await deliver(env);
   for (let n = 0; n < count; n++) {
     const lease = randomBytes(32).toString("hex");
     const claimed = await accountRPC<{ job: { id: string; kind: string; payload: { threadId: string; message?: string } }; account: Account } | null>("hb_omni_claim", { p_worker: worker, p_lease: lease });
-    if (!claimed) break;
+    if (!claimed) { await deliver(env); break; }
     const { job, account } = claimed, proof = { p_session: job.id, p_digest: lease };
     let success = false;
+    const started=Date.now();
     try {
       if (account.id !== "owner" || account.account_type !== "ADMIN") throw Error("Owner admin required");
       await withAccountContext({ actor: "cloud", account, sessionId: job.id, sessionDigest: lease }, () => withInference(request => inference(env, request), async () => {
-        const info = await accountRPC<{ threadId: string; mirrorAfter: string }>("hb_omni_job_info", proof);
+        const info = await accountRPC<{ threadId: string; mirrorAfter: string; chatId:string }>("hb_omni_job_info", proof);
         if (job.payload.threadId !== info.threadId) throw Error("Conversation changed");
-        if (job.kind === "inbound") await processProfessorMessage({ threadId: info.threadId, requestId: job.id, message: job.payload.message!, mode: "fast" });
+        let replyThread;
+        if (job.kind === "inbound") {
+          let typing=true;
+          let timer:ReturnType<typeof setTimeout>|undefined;
+          const pulse=()=>{if(!typing)return;void sendTyping(env,info.chatId);timer=setTimeout(pulse,4000);};
+          pulse();
+          try { replyThread=(await processProfessorMessage({ threadId: info.threadId, requestId: job.id, message: job.payload.message!, mode: "fast" })).thread; }
+          finally { typing=false;clearTimeout(timer); }
+        }
         if ((job.kind === "sync" || job.kind === "review") && env.HEISENBERG_ACCOUNTABILITY_READY === "true") {
           // Review failures must not block ordinary web/Telegram conversation mirroring.
-          try { await reviewAccountability(info.threadId); } catch (error) { console.log(JSON.stringify({event:"accountability_review_failed",code:inferenceFailureCode(error)})); }
+          try { const sent=await reviewAccountability(info.threadId);await accountRPC("hb_omni_review_result",{...proof,p_outcome:sent?"sent":"not_needed"}); } catch (error) { const code=inferenceFailureCode(error);console.log(JSON.stringify({event:"accountability_review_failed",code}));await accountRPC("hb_omni_review_result",{...proof,p_outcome:"failed",p_code:code}).catch(()=>{}); }
         }
         if (job.kind === "review") return;
-        const thread = await getConversation(info.threadId);
+        const thread = replyThread ?? await getConversation(info.threadId);
+        const messages=[];
+        let through=info.mirrorAfter;
         for (const message of thread.messages) {
           if (message.proactive || message.status !== "sent" || Date.parse(message.createdAt) <= Date.parse(info.mirrorAfter) || (message.role === "user" && message.source === "telegram")) continue;
           const text = `${message.role === "user" ? "You · web" : "Professor"}\n\n${message.content}`;
-          await accountRPC("hb_omni_enqueue", { ...proof, p_key: `message:${thread.id}:${message.id}`, p_parts: splitTelegramText(text), p_proactive: false });
+          messages.push({key:`message:${thread.id}:${message.id}`,parts:splitTelegramText(text)});
+          if(Date.parse(message.createdAt)>Date.parse(through))through=message.createdAt;
         }
+        await accountRPC("hb_omni_mirror",{...proof,p_thread:thread.id,p_messages:messages,p_through:through,p_metrics:{processingMs:Date.now()-started,kind:job.kind}});
       }));
       success = true;
-    } catch { console.log(JSON.stringify({ event: "job_failed", kind: job.kind })); }
+    } catch {
+      console.log(JSON.stringify({ event: "job_failed", kind: job.kind }));
+      if(job.kind==="inbound")await accountRPC("hb_omni_enqueue",{...proof,p_key:`failure:${job.id}`,p_parts:["I couldn't finish that reply. Your message is saved and I'll retry in the background. You can add more context, or send /stop to cancel."],p_proactive:false}).catch(()=>{});
+    }
     await accountRPC("hb_omni_finish", { ...proof, p_success: success });
-    await deliver(env);
+    await deliver(env,2);
   }
 }
 async function safeDrain(env: Env, count = 2) { try { await drain(env, count); } catch { console.log('{"event":"transport_unavailable"}'); } }
+async function sendTyping(env:Env,chatId:string) {
+  try { await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendChatAction`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chatId,action:"typing"}),signal:AbortSignal.timeout(2000)}); } catch { /* Typing must never prevent a reply. */ }
+}
 export default {
   async fetch(request: Request, env: Env, ctx: Context): Promise<Response> {
     const path = new URL(request.url).pathname;
@@ -134,7 +152,7 @@ export default {
         }
         const accepted = await accountRPC<{ accepted: boolean }>("hb_telegram_receive", { p_update: update.updateId, p_user: update.userId, p_chat: update.chatId, p_text: update.text, p_link_digest: start ? hash(start[1]) : null });
         console.log(JSON.stringify({ event: "telegram_ingress", reason: accepted.accepted ? "accepted" : "not_linked_or_expired" }));
-        if (accepted.accepted) ctx.waitUntil(safeDrain(env));
+        if (accepted.accepted) ctx.waitUntil((async()=>{await sendTyping(env,update.chatId);await new Promise(resolve=>setTimeout(resolve,2200));await safeDrain(env,3);})());
         return Response.json({ ok: true });
       } catch { return Response.json({ error: "Storage temporarily unavailable" }, { status: 503 }); }
     }

@@ -515,6 +515,8 @@ export interface ApprovalRequest {
   expiresAt?: string;
   executedAt?: string;
   executionObjectId?: string;
+  conversationId?: string;
+  proposalMessageId?: string;
 }
 
 export interface Override {

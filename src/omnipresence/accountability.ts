@@ -2,14 +2,14 @@ import type { Conversation } from "@/application/conversations";
 import { canNotify, localClock, withinWindow, type AccountabilitySettings } from "@/omnipresence/policy";
 
 export function reviewDue(settings: AccountabilitySettings, thread: Conversation, now: Date) {
-  if (!canNotify(settings, now) || thread.messages.length >= 300 || thread.messages.some(m => m.status === "pending")) return false;
+  if (!canNotify(settings, now) || thread.messages.length >= 1200 || thread.messages.some(m => m.status === "pending" && now.getTime()-Date.parse(m.createdAt)<90000)) return false;
   const clock = localClock(now, settings.timezone);
   if (settings.daysOff.includes(clock.weekday) || !withinWindow(clock.time, settings.workStart, settings.workEnd)) return false;
   const sent = thread.messages.filter(m => m.status === "sent");
   const user = sent.filter(m => m.role === "user").at(-1);
   const outstanding = sent.filter(m => m.proactive && (!user || Date.parse(m.createdAt) >= Date.parse(user.createdAt)));
   // One initial question plus at most two follow-ups until the user responds.
-  if (outstanding.length >= 3) return false;
+  if (outstanding.filter(m=>now.getTime()-Date.parse(m.createdAt)<86400000).length >= 3) return false;
   const latest = sent.at(-1);
   const hours = outstanding.at(-1)?.proactive?.urgency === "urgent" ? 2 : outstanding.length ? 4 : 2;
   return !latest || now.getTime() - Date.parse(latest.createdAt) >= Math.max(hours * 60, settings.intervalMinutes) * 60000;

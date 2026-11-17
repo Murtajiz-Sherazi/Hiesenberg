@@ -1,5 +1,7 @@
 # Professor partnership and scheduled conversations
 
+Current behavior and the November 17 repair: see `docs/SEAMLESS_TRIAL.md`. The November 9 implementation notes below are historical where superseded, including website-only approval, five-minute recovery, and the earlier conversation limit.
+
 Deployed with owner approval on 2026-11-09 from `codex/proactive-professor`. The production migration, website and Worker are live; owner accountability is enabled.
 
 ## Behavior

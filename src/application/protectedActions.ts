@@ -9,6 +9,8 @@ import { validateAction } from "@/ai/contracts";
 import { executeApprovedRecordAction } from "@/ai/actionEngine";
 import { evaluateAIActionPermission } from "@/ai/permissions";
 import { hasCapability, requireAccountContext } from "@/lib/accounts/context";
+import { createHash } from "node:crypto";
+import { getConversation } from "@/application/conversations";
 const service = new HeisenbergService(repository);
 
 async function approvedReferences(value: unknown): Promise<unknown> {
@@ -26,6 +28,7 @@ export async function decideProtectedAction(
   id: string,
   status: "approved" | "rejected",
   reason?: string,
+  conversation?: {threadId:string;requestId:string;sourceMessageId:string;digest:string},
 ) {
   return repository.runTransaction!(async () => {
     const approval = await repository.getApproval(id);
@@ -54,7 +57,12 @@ export async function decideProtectedAction(
       }
       validateAction(action);
       action.args = await approvedReferences(action.args ?? {}) as Record<string, unknown>;
-      if (requireAccountContext().actor === "cloud" || !hasCapability("professor.actions")) throw new ValidationError("Approve record changes in the authenticated website.");
+      if (conversation) {
+        const thread=await getConversation(conversation.threadId);
+        const lastAssistant=thread.messages.filter(m=>m.role==="assistant"&&m.status==="sent").at(-1);
+        if(evaluateAIActionPermission(action.action).risk!=="low"||approval.conversationId!==thread.id||approval.proposalMessageId!==conversation.sourceMessageId||lastAssistant?.id!==`${conversation.sourceMessageId}:reply`||thread.messages.at(-1)?.id!==conversation.requestId||createHash("sha256").update(approval.proposedChange).digest("hex")!==conversation.digest||!lastAssistant.actions?.some(a=>a.approvalId===id&&a.proposalDigest===conversation.digest))throw new ValidationError("This exact ordinary proposal is not the current conversation approval. Use website verification for protected changes.");
+      } else if (requireAccountContext().actor === "cloud") throw new ValidationError("Approve protected changes in the authenticated website.");
+      if(!hasCapability("professor.actions"))throw new ValidationError("Professor actions are not permitted.");
       const target = String(action.args?.objectType ?? action.action);
       if (!hasCapability(/memory/.test(target) ? "memory.write" : /research/.test(target) ? "research.execute" : "goals.write") || /"(?:deadline|targetDate)"\s*:/.test(JSON.stringify(action.args ?? {})) && !hasCapability("calendar.write")) throw new ValidationError("This account cannot execute this proposal.");
       if (evaluateAIActionPermission(action.action).decision === "deny") throw new ValidationError("This operation is forbidden.");
@@ -105,7 +113,7 @@ export async function decideProtectedAction(
       actor: "owner",
       objectType: "approval",
       objectId: id,
-      authorization: "golden_key_step_up",
+      authorization: conversation ? "exact_conversation_approval" : "golden_key_step_up",
       result: status === "approved" ? "executed" : "rejected",
     });
     return updated;

@@ -47,8 +47,9 @@ export async function beginMessage(id: string, requestId: string, content: strin
     if (previous && previous.content !== content) throw new ConflictError("Request ID was already used for another message.");
     const reply = thread.messages.find(message => message.id === `${requestId}:reply`);
     if (reply) return { thread, reply };
+    if(requireAccountContext().actor==="cloud")for(const message of thread.messages)if(message.status==="pending"&&message.source==="telegram"&&message.id!==requestId)message.status="failed";
     if (thread.messages.some(message => message.status === "pending" && Date.now() - Date.parse(message.createdAt) < 120000)) throw new ConflictError("This conversation is still processing. Try again shortly.");
-    if (!previous && thread.messages.length >= 300) throw new ValidationError("Start a new conversation. Existing messages are preserved.");
+    if (!previous && thread.messages.length >= 1200) throw new ValidationError("Start a new conversation. Existing messages are preserved.");
     if (previous) { previous.status = "pending"; previous.createdAt = new Date().toISOString(); }
     else thread.messages.push({ id: requestId, role: "user", content, createdAt: new Date().toISOString(), status: "pending", source: requireAccountContext().actor === "cloud" ? "telegram" : "web" });
     if (thread.title === "New conversation") thread.title = content.slice(0, 65);

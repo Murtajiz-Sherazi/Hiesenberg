@@ -570,7 +570,7 @@ export function getHeisenbergTool(
   );
 }
 
-export function serializeHeisenbergTools(allowedMutations?: ReadonlySet<string>): string {
+export function serializeHeisenbergTools(allowedMutations?: ReadonlySet<string>, compact=false): string {
   return [
     "====================",
     "HEISENBERG CAPABILITIES",
@@ -582,6 +582,6 @@ export function serializeHeisenbergTools(allowedMutations?: ReadonlySet<string>)
     "",
     "Permission decisions are authoritative and must be respected.",
     "",
-    JSON.stringify(HEISENBERG_TOOLS.filter(tool => Object.hasOwn(ACTION_FIELDS, tool.name) && (allowedMutations === undefined || /^(get_|list_)/.test(tool.name) || allowedMutations.has(tool.name)))),
+    JSON.stringify(HEISENBERG_TOOLS.filter(tool => Object.hasOwn(ACTION_FIELDS, tool.name) && (allowedMutations === undefined || /^(get_|list_)/.test(tool.name) || allowedMutations.has(tool.name))).map(tool=>compact?{name:tool.name,description:tool.description.slice(0,100),parameters:tool.parameters,permission:tool.permission.decision}:tool)),
   ].join("\n");
 }

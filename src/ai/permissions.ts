@@ -42,6 +42,7 @@ const READ_ACTIONS = new Set([
 ]);
 
 const LOW_RISK_ACTIONS = new Set([
+  "complete_goal", "reopen_goal", "put_goal_on_hold", "resume_goal",
   "capture_inbox_item",
   "record_activity",
   "create_goal",
@@ -75,10 +76,6 @@ const LOW_RISK_ACTIONS = new Set([
 const MEANINGFUL_ACTIONS = new Set<string>([]);
 
 const HIGH_RISK_ACTIONS = new Set([
-  "complete_goal",
-  "reopen_goal",
-  "put_goal_on_hold",
-  "resume_goal",
   "mark_goal_dying",
   "kill_goal",
   "set_recovery_mode",

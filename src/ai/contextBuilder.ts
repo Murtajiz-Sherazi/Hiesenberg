@@ -205,6 +205,10 @@ export function serializeHeisenbergContext(
   ].join("\n");
 }
 
+export function serializeConversationContext(context: HeisenbergAIContext) {
+  return JSON.stringify({at:context.generatedAt,goals:context.goals.slice(0,4).map(g=>({goal:{id:g.goal.id,name:g.goal.name,why:g.goal.why?.slice(0,400),status:g.goal.status,targetDate:g.goal.targetDate,priority:g.goal.priority},miniGoals:g.miniGoals.slice(0,8).map(m=>({id:m.id,name:m.name,targetDate:m.targetDate})),tasks:g.tasks.slice(0,16).map(t=>({id:t.id,miniGoalId:t.miniGoalId,name:t.name,status:t.status,deadline:t.deadline})),commitments:g.commitments.slice(-6).map(c=>({id:c.id,description:c.description.slice(0,400),status:c.status,dueAt:c.dueAt}))})),memories:context.globalMemory.slice(0,6).map(m=>({title:m.title,content:m.content.slice(0,400)})),ideas:context.ideas.slice(0,3).map(i=>({id:i.id,name:i.name})),inbox:context.inbox.slice(-3).map(i=>({id:i.id,title:i.title}))});
+}
+
 function budgetContext(context: HeisenbergAIContext): Record<string, unknown> {
   // Keep a valid JSON document and budget each section, rather than chopping
   // serialized JSON mid-record. This also bounds large notes in stored data.

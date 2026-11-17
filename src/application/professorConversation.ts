@@ -4,6 +4,9 @@ import { HeisenbergService, ValidationError } from "@/application/heisenbergServ
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { reserveAICall } from "@/application/aiBudget";
 import { withMemoryOrigin } from "@/lib/accounts/memoryOrigin";
+import { applyConversationApproval } from "@/application/conversationApprovals";
+import { requireAccountContext } from "@/lib/accounts/context";
+import { saveDialogueNotes, continuityForTurn } from "@/application/dialogueMemory";
 
 export type ProfessorPhase = "saving" | "retrieving" | "thinking" | "confirming" | "saved";
 export type ProfessorMessageInput = {
@@ -33,6 +36,8 @@ export async function processProfessorMessage(
     began = true;
     progress("retrieving");
     const executionId = `${input.threadId}-${input.requestId}`;
+    const decision=await applyConversationApproval(input.threadId,input.requestId,input.message);
+    if(decision){const updated=await finishMessage(input.threadId,input.requestId,decision);return {...decision,thread:updated,replayed:false};}
     const saved = await service.getSetting(`private.actions.${executionId}`);
     const previousActions = saved ? JSON.parse(saved.value) : undefined;
     if (!previousActions) await reserveAICall("chat");
@@ -42,13 +47,18 @@ export async function processProfessorMessage(
       actions: previousActions,
     } : await withMemoryOrigin({kind:"conversation",threadId:input.threadId,messageId:input.requestId},()=>chatWithProfessorHeisenberg({
       message: input.message,
-      history: thread.messages.filter(message => message.id !== input.requestId && message.status === "sent").slice(-20),
+      history: thread.messages.filter(message => message.id !== input.requestId && message.status === "sent"),
       goalId: input.goalId,
       executionId,
       mode: input.mode,
+      conversationProposals: requireAccountContext().actor==="cloud",
     }));
     progress("confirming");
-    const updated = await finishMessage(input.threadId, input.requestId, result);
+    const updated = await repository.runTransaction!(async()=>{
+      const notes=continuityForTurn(input.message,"continuity" in result&&Array.isArray(result.continuity)?result.continuity:[],input.requestId);
+      await saveDialogueNotes(input.threadId,input.requestId,notes);
+      return finishMessage(input.threadId, input.requestId, result);
+    });
     progress("saved");
     return { ...result, thread: updated, replayed: false };
   } catch (error) {

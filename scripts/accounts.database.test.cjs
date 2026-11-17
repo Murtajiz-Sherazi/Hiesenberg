@@ -404,7 +404,9 @@ test("real PostgreSQL migration, legacy login, user/demo isolation, revocation, 
     );
     await assert.rejects(execute(expiredConfirmation));
     await assert.rejects(credentials.hashCredential(legacy));
+    assert.doesNotThrow(() => credentials.assertStrongKey("Ax7!qR9@vT2#"));
     for (const weak of [
+      "Ax7!qR9@vT2",
       "password123",
       "a".repeat(24),
       "GoldenKey!1234567890123",

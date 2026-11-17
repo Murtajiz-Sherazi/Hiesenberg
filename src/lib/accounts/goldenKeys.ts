@@ -21,7 +21,7 @@ export function lookupDigest(key: string): string {
 export function assertStrongKey(key: unknown): asserts key is string {
   if (
     typeof key !== "string" ||
-    key.length < 20 ||
+    key.length < 12 ||
     key.length > 128 ||
     key.trim() !== key ||
     new Set(key).size < 10 ||
@@ -35,7 +35,7 @@ export function assertStrongKey(key: unknown): asserts key is string {
     !/[^a-zA-Z0-9]/.test(key)
   ) {
     throw new Error(
-      "Choose 20–128 characters with varied letters, numbers and symbols; common or repetitive keys are not accepted.",
+      "Choose 12–128 characters with varied letters, numbers and symbols; common or repetitive keys are not accepted.",
     );
   }
   if (verifyGoldenKey(key))

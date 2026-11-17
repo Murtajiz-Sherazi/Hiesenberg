@@ -360,13 +360,13 @@ export default function Administration() {
                       type="password"
                       autoComplete="new-password"
                       required
-                      minLength={20}
+                      minLength={12}
                       maxLength={128}
                       value={chosenKey}
                       onChange={(e) => setChosenKey(e.target.value)}
                     />
                     <small>
-                      20–128 characters with varied upper/lowercase letters,
+                      12–128 characters with varied upper/lowercase letters,
                       numbers and symbols. Keys are never displayed or stored in
                       plaintext. Deliver the chosen key privately yourself.
                     </small>

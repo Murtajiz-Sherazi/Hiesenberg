@@ -16,13 +16,32 @@ async function GETHandler() {
 }
 async function perform(request: Request) {
   const body = await jsonBody(request);
-  const denied = await requireStepUp(request, body.key);
-  if (denied) return denied;
   const context = requireAccountContext();
   const proof = {
     p_session: context.sessionId,
     p_digest: context.sessionDigest,
   };
+  if (body.phase === "demo_create" || body.phase === "demo_reactivate") {
+    if (context.account.account_type !== "ADMIN")
+      return NextResponse.json({error:"Administrator access required."}, {status:403});
+    const directory = await accountRPC<{accounts:Array<{id:string;account_type:string;status:string}>}>("hb_admin_directory", proof);
+    const demo = directory.accounts.find(a => a.account_type === "DEMO");
+    if (body.phase === "demo_create" && demo)
+      return NextResponse.json({existing:true,accountId:demo.id,message:"A shared demo already exists. Its password and data were preserved; the entered password was not applied."});
+    if (body.phase === "demo_reactivate" && (!demo || demo.status !== "suspended"))
+      return NextResponse.json({error:"Only a suspended demo can be reactivated. A revoked demo needs a new password."},{status:400});
+    try {
+      const operation = body.phase === "demo_create" ? "create" : "reactivate";
+      const payload = operation === "create" ? await administrativePayload("create", {...body,account_type:"DEMO"}) : {};
+      const confirmation = await accountRPC<{id:string}>("hb_admin_prepare", {...proof,p_operation:operation,p_target:demo?.id ?? null,p_payload:payload});
+      return NextResponse.json(await accountRPC("hb_admin_execute", {...proof,p_confirmation:confirmation.id,p_exact_target:demo?.id ?? ""}));
+    } catch(error) {
+      if (error instanceof AccountDatabaseError) throw error;
+      return NextResponse.json({error:error instanceof Error ? error.message : "Demo creation failed."},{status:400});
+    }
+  }
+  const denied = await requireStepUp(request, body.key);
+  if (denied) return denied;
   if (body.phase === "execute") {
     if (
       typeof body.confirmationId !== "string" ||

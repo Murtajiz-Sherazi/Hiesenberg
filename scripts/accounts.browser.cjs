@@ -218,13 +218,32 @@ async function main() {
       ).status(),
       401,
     );
-    const demoKey = "D6!Copper-Ocean-Passage#42";
-    const demoResult = await adminOp("create", undefined, {
-      ...config,
-      display_name: "Fictional showcase",
-      account_type: "DEMO",
-      chosenKey: demoKey,
-    });
+    const demoKey = "orbit7";
+    staging.clearLimits();
+    const blankDemo=await admin.request.post(base+'/api/admin/accounts',{data:{phase:'demo_create',display_name:'Blank',chosenKey:' ',acceptWeakKey:true}});
+    assert.equal(blankDemo.status(),400);
+    const duplicateDemo=await admin.request.post(base+'/api/admin/accounts',{data:{phase:'demo_create',display_name:'Duplicate',chosenKey:uncleKey}});
+    assert.equal(duplicateDemo.status(),409);
+    await owner.reload();
+    const demoPanel=owner.locator('#demo-access');
+    await demoPanel.getByLabel('Demo name',{exact:true}).fill('Fictional showcase');
+    await demoPanel.getByLabel('Demo password',{exact:true}).fill(demoKey);
+    await expect(demoPanel.getByText(/easy to guess/)).toBeVisible();
+    // A rejected request preserves both entries, then the same form can succeed.
+    await owner.route('**/api/admin/accounts',route=>route.request().method()==='POST' ? route.fulfill({status:503,json:{error:'Synthetic temporary outage'}}) : route.continue());
+    await demoPanel.getByLabel('I accept this weak password for the demo.').check();
+    await demoPanel.getByRole('button',{name:'Create demo',exact:true}).click();
+    await expect(demoPanel.getByRole('alert')).toHaveText('Synthetic temporary outage');
+    await expect(demoPanel.getByLabel('Demo password',{exact:true})).toHaveValue(demoKey);
+    await owner.unroute('**/api/admin/accounts');
+    staging.clearLimits();
+    await demoPanel.getByRole('button',{name:'Create demo',exact:true}).click();
+    await expect(demoPanel.getByRole('status')).toHaveText('Demo created. Sign in using the password you chose.');
+    const demoDirectory=await (await admin.request.get(base+'/api/admin/accounts')).json();
+    const demoResult={result:{accountId:demoDirectory.accounts.find(a=>a.account_type==='DEMO').id}};
+    const existing=await admin.request.post(base+'/api/admin/accounts',{data:{phase:'demo_create',display_name:'Overwrite attempt',chosenKey:'different7',acceptWeakKey:true}});
+    assert.equal((await existing.json()).existing,true);
+    assert.equal((await userA.request.post(base+'/api/admin/accounts',{data:{phase:'demo_create'}})).status(),403);
     const d1 = await browser.newContext({
         viewport: { width: 1440, height: 1000 },
         reducedMotion: "reduce",
@@ -336,6 +355,26 @@ async function main() {
       ).rows[0].revision,
       beforeDemoReset,
     );
+    staging.clearLimits();
+    await owner.reload();
+    await demoPanel.getByRole('button',{name:'Change demo password',exact:true}).click();
+    await demoPanel.getByLabel('Demo password',{exact:true}).fill('cloud8');
+    await demoPanel.getByLabel('I accept this weak password for the demo.').check();
+    await demoPanel.getByLabel('Admin Golden Key',{exact:true}).fill(staging.key);
+    await demoPanel.getByRole('button',{name:'Review change',exact:true}).click();
+    await expect(demoPanel.getByText(/Confirm replacing the demo password/)).toBeVisible();
+    await demoPanel.getByRole('button',{name:'Confirm change',exact:true}).click();
+    await expect(demoPanel.getByRole('status')).toHaveText('Demo password changed and access activated.');
+    const rotatedDemoContext=await browser.newContext();
+    await login(rotatedDemoContext,'cloud8');
+    staging.clearLimits();
+    await demoPanel.getByRole('button',{name:'Reset demo data',exact:true}).click();
+    await demoPanel.getByLabel('Admin Golden Key',{exact:true}).fill(staging.key);
+    await demoPanel.getByRole('button',{name:'Review change',exact:true}).click();
+    await expect(demoPanel.getByText(/Confirm replacing this demo/)).toBeVisible();
+    await demoPanel.getByRole('button',{name:'Confirm change',exact:true}).click();
+    await expect(demoPanel.getByRole('status')).toHaveText('Demo sample data reset. Its password is unchanged.');
+    await rotatedDemoContext.close();
     // A different key used in another tab must remove the previous account's cached UI.
     staging.clearLimits();
     await login(admin,newKey);

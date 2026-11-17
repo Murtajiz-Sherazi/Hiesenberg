@@ -7,6 +7,10 @@ export async function administrativePayload(
   input: Record<string, unknown>,
   targetType?: "USER" | "DEMO",
 ) {
+  if (operation === "create" && input.account_type === "DEMO") input = {
+    ...input, notes: "", permissions: [],
+    usage_limits: { ...DEFAULT_LIMITS, chat: 0, research: 0, jobs: 0, estimated_tokens: 0 },
+  };
   if (
     ![
       "create",
@@ -77,7 +81,7 @@ export async function administrativePayload(
     }
   }
   if (operation === "create" || operation === "rotate")
-    result.credential = await hashCredential(input.chosenKey as string, operation==="create"&&input.account_type==="DEMO" || operation==="rotate"&&targetType==="DEMO" ? "DEMO" : "USER");
+    result.credential = await hashCredential(input.chosenKey as string, operation==="create"&&input.account_type==="DEMO" || operation==="rotate"&&targetType==="DEMO" ? "DEMO" : "USER", input.acceptWeakKey === true);
   if (operation === "reset_demo") result.seed = demoState();
   return result;
 }

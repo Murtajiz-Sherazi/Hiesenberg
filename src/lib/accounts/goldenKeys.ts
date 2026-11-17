@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 import { verifyGoldenKey } from "@/lib/session";
+import { demoPasswordWarning } from "@/domain/demoAccess";
 const derive = (
   key: string,
   salt: string,
@@ -18,8 +19,16 @@ export function lookupDigest(key: string): string {
     throw new Error("Credential lookup is not configured.");
   return createHmac("sha256", pepper).update(key).digest("hex");
 }
-export function assertStrongKey(key: unknown, accountType: "USER" | "DEMO" = "USER"): asserts key is string {
+export function assertStrongKey(key: unknown, accountType: "USER" | "DEMO" = "USER", acceptWeakKey = false): asserts key is string {
   const demo=accountType==="DEMO";
+  if (demo) {
+    if (typeof key !== "string" || !key.trim() || key.length > 128)
+      throw Error("Enter a demo password of 1–128 characters.");
+    if (demoPasswordWarning(key) && !acceptWeakKey)
+      throw Error("Accept the weak-password warning to use this demo password.");
+    if (verifyGoldenKey(key)) throw Error("This Golden Key cannot be registered.");
+    return;
+  }
   if (
     typeof key !== "string" ||
     key.length < 12 ||
@@ -42,8 +51,8 @@ export function assertStrongKey(key: unknown, accountType: "USER" | "DEMO" = "US
   if (verifyGoldenKey(key))
     throw new Error("This Golden Key cannot be registered.");
 }
-export async function hashCredential(key: string, accountType: "USER" | "DEMO" = "USER") {
-  assertStrongKey(key,accountType);
+export async function hashCredential(key: string, accountType: "USER" | "DEMO" = "USER", acceptWeakKey = false) {
+  assertStrongKey(key,accountType,acceptWeakKey);
   const salt = randomBytes(24).toString("hex");
   const hash = (await derive(key, salt, 64, {
     N: 32768,

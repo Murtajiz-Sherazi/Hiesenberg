@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { DemoAccess } from "./DemoAccess";
 import { CAPABILITIES, CAPABILITY_LABELS, DEFAULT_LIMITS, type Account } from "@/domain/accounts";
 type Directory = {
  security:Array<{id:string;account_id?:string;event:string;result:string;created_at:string}>;
@@ -140,6 +141,7 @@ export default function Administration() {
       )}
       {data && (
         <>
+          <DemoAccess demo={data.accounts.find(a=>a.account_type === "DEMO")} refresh={refresh}/>
           <div className="metric-grid">
             {[
               ["Accounts", data.accounts.length],
@@ -217,7 +219,7 @@ export default function Administration() {
                     {
                       <button
                         className="button outline"
-                        onClick={() => select(account)}
+                        onClick={() => account.account_type === "DEMO" ? document.getElementById("demo-access")?.scrollIntoView({behavior:"smooth"}) : select(account)}
                       >
                         Manage account
                       </button>
@@ -286,9 +288,6 @@ export default function Administration() {
                       onChange={(e) => setKind(e.target.value)}
                     >
                       <option>USER</option>
-                      {!data.accounts.some(
-                        (a) => a.account_type === "DEMO",
-                      ) && <option>DEMO</option>}
                     </select>
                   </label>
                 )}

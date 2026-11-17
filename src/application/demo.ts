@@ -243,6 +243,11 @@ export function demoState(now = new Date()) {
 }
 export const DEMO_QUESTIONS = [
   {
+    question: "Who are you, Professor Heisenberg?",
+    answer:
+      "I am Professor Heisenberg, your thinking partner, planner and accountability companion. My job is to help you turn what you want into work you can actually finish.\n\nTell me a goal—for example, building a portfolio. We discuss what it should achieve, whether it should be a website, a video or a social profile, and what is realistic for your time and resources. I suggest mini-goals, tasks, priorities and deadlines for you to review.\n\nI am designed to carry the conversation forward: remember commitments, ask what happened, check progress and bring unfinished work back into focus. Accountability means asking for evidence, understanding genuine obstacles, challenging excuses constructively and suggesting a better strategy when the current one fails. Progress deserves recognition too.\n\nI can think, ask questions, challenge and suggest without permission. Adding, changing or deleting your goals, mini-goals, tasks, inbox items or deadlines requires your explicit approval. We can disagree and discuss the trade-offs; your yes or no is the final decision.\n\nThis demo is a scripted introduction with fictional records. It lets you explore the idea without live AI, real changes or background follow-up messages.",
+  },
+  {
     question: "How do goals become action?",
     answer:
       "SCRIPTED DEMO: Open the fictional observatory goal to see milestones, weighted tasks and saved evidence. Progress comes from the sample task states; no action was executed.",

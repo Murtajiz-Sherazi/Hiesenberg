@@ -295,6 +295,9 @@ async function main() {
     await expect(
       demo.getByLabel("Scripted Professor demonstration"),
     ).toBeVisible();
+    await expect(demo.getByText(/I am Professor Heisenberg, your thinking partner/)).toBeVisible();
+    await expect(demo.getByText(/your yes or no is the final decision/)).toBeVisible();
+    await expect(demo.getByRole('button',{name:'Who are you, Professor Heisenberg?',exact:true})).toBeVisible();
     await demo
       .getByRole("button", { name: "What happens when I request deletion?" })
       .click();

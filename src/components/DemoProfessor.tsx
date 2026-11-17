@@ -41,7 +41,7 @@ export function DemoProfessor({ icon }: { icon: ReactNode }) {
               </button>
             ))}
             <article className="chat-bubble" aria-live="polite">
-              {answer}
+              {answer.split("\n\n").map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
             </article>
             <details>
               <summary>Illustrative action receipt and approval</summary>

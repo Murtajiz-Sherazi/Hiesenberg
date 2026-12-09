@@ -34,13 +34,13 @@ export function SpatialProvider({ children }: { children: ReactNode }) {
       if (saved === "full" || saved === "reduced" || saved === "minimal") {
         manual.current = true;
         setMode(saved);
-      } else setMode("minimal");
+      } else setMode(media.matches ? "minimal" : "full");
       setTrail(Boolean(account && storage.getItem(storageKey("trail")) === "on"));
     } catch {
-      setMode("minimal");
+      setMode(media.matches ? "minimal" : "full");
     }
     const sync = () => {
-      if (!manual.current) setMode("minimal");
+      if (!manual.current) setMode(media.matches ? "minimal" : "full");
     };
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
@@ -103,8 +103,9 @@ export function MotionSettings() {
       <span className="eyebrow">Your environment</span>
       <h3>Find your pace.</h3>
       <p>
-        The lightweight view is the default. Full motion and 3D are optional;
-        your choice is saved on this device.
+        Motion follows your system preference until you choose a mode. Full
+        motion enables 3D; minimal motion keeps the lightweight view. Your choice
+        is saved on this device.
       </p>
       <label>
         Animation intensity

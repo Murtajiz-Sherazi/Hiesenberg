@@ -605,8 +605,8 @@ async function main() {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.getByLabel("Animation intensity")).toHaveValue("minimal");
+    await page.getByRole("button", {name:"Enable animation",exact:true}).click();
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.getByLabel("Animation intensity").selectOption("full");
     await expect(clock.locator(".timepiece-second")).toBeVisible();
     await expect(clock.locator(".timepiece-second")).toHaveCSS("animation-name", "timepiece-turn");
     const secondAngle = await clock.locator(".timepiece-second").evaluate(node => getComputedStyle(node).transform);
@@ -774,6 +774,7 @@ async function main() {
     const economyPage = await economyContext.newPage();
     economyPage.setDefaultTimeout(10000);
     await economyPage.goto(base);
+    await expect(economyPage.locator('html')).toHaveAttribute('data-motion','full');
     await economyPage.getByRole('button',{name:'Settings',exact:true}).click();
     await economyPage.getByLabel('Animation intensity').selectOption('full');
     await economyPage.getByRole('button',{name:'Command Center',exact:true}).click();

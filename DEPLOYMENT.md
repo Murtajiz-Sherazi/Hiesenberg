@@ -2,6 +2,8 @@
 
 ## Current production: Neon recovery migration (December 10)
 
+Motion update: normal browsers now default to full animation; a reduced-motion system preference defaults to minimal. Explicit saved choices still win. The static sculpture has an Enable animation control that saves full motion for the current account/device. Cursor trails remain opt-in. This is a browser-only change and adds no database traffic.
+
 Production explicitly sets `HEISENBERG_DATABASE_BACKEND=neon`, server-only `DATABASE_URL`, and `HEISENBERG_RATE_LIMIT_BACKEND=postgres`. The Neon project is `summer-night-07590199`, production branch `br-spring-glade-bgkby5kb`, verification branch `br-delicate-night-bgje7d44`, PostgreSQL 17 in Frankfurt. Runtime credentials use a dedicated login with execute-only grants for the app's required protected functions: no direct table access, no administrator privileges and no service_role membership. Original Golden Key hashes and credential-lookup secret are preserved.
 
 The December 7 recovered archive was imported using a direct admin connection, all 17 application tables counted, and workspace JSON compared to the archive. The owner confirmed there were no subsequent local edits. Isolated branch acceptance verified normal chosen-key login, account-isolated goal writes, admin denial and a live free AI reply without modifying the owner's workspace. Expired sessions require fresh sign-in. Stale queued transport work is held rather than replayed; delivery receipts and personal records are preserved.

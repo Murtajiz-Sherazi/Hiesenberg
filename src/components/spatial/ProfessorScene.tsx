@@ -80,7 +80,7 @@ function OrbitalFallback() {
   );
 }
 export function ProfessorScene({ state }: { state: ProfessorState }) {
-  const { mode } = useSpatialMotion();
+  const { mode, setMode } = useSpatialMotion();
   const host = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -546,6 +546,7 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
         >
           {paused ? "Resume sculpture" : "Pause sculpture"}
         </button>}
+        {mode !== "full" && <button className="scene-pause" onClick={() => setMode("full")}>Enable animation</button>}
       </div>
       {fallback && (
         <small className="scene-fallback-note">

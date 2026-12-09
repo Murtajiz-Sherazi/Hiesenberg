@@ -1,5 +1,13 @@
 # Heisenberg deployment and verification
 
+## December 10 simplification
+
+The interface defaults to minimal motion and loads WebGL only in explicitly selected full-motion mode. Secondary navigation is behind More features; existing records, deep links and the complete workspace remain available. Previously saved motion choices are preserved.
+
+Run `node scripts/simplify-production.mjs` for preflight or add `--apply` for the authorized production configuration update, then deploy the tested website. This selects the existing free Workers AI gateway for website chat, matching Telegram, without the local Ollama bridge or Gemini fallback in the everyday path. Experimental adapters remain available in source. The script verifies the gateway using synthetic input and prints timing only. It verifies the database limiter before changing the rate-limit backend; a failed preflight preserves the current backend. It never logs credentials or changes personal records.
+
+On December 10 the production Supabase project was INACTIVE. Restore was refused with an organization service-restriction error requiring restrictions to be lifted or a paid upgrade. No paid upgrade was enabled. The production PostgreSQL limiter switch is pending restored database access. Disposable PostgreSQL browser acceptance now exercises the existing limiter migration. Redis resources and credentials must remain until the live switch is verified. Hosting consolidation and normalization of growing conversations are separate migrations, not part of this configuration/UI release.
+
 This is a private, single-owner Next.js application. Release work stays on a feature branch until the owner explicitly approves a production release. Do not reset Supabase or run schema initialization against an existing project without checking its current schema and backup first.
 
 ## Runtime configuration

@@ -321,6 +321,7 @@ function Composer({
 
 function Home() {
   const [view, setView] = useState<View>("command");
+  const [moreFeatures, setMoreFeatures] = useState(false);
   const [memorySearch, setMemorySearch] = useState("");
   const [goalFilter, setGoalFilter] = useState("");
   const [goalSort, setGoalSort] = useState("pressure");
@@ -796,7 +797,7 @@ function Home() {
         </div>
 
         <nav className="navigation" aria-label="Workspace">
-          {NAV.map((item) => (
+          {NAV.filter(item => moreFeatures || ["command","goals","tasks","calendar","inbox","memory","settings"].includes(item.id) || item.id === view).map((item) => (
             <button
               key={item.id}
               data-view={item.id}
@@ -807,6 +808,7 @@ function Home() {
               {item.label}
             </button>
           ))}
+          <button className="nav" aria-expanded={moreFeatures} onClick={()=>setMoreFeatures(!moreFeatures)}>{moreFeatures ? "Fewer features" : "More features"}</button>
         </nav>
       </header>
 

@@ -107,6 +107,11 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
   }, []);
   useEffect(() => {
     const candidate = host.current;
+    if (mode !== "full") {
+      setReady(false);
+      setFallback(true);
+      return;
+    }
     if (!candidate || !visible) return;
     const element: HTMLDivElement = candidate;
     let disposed = false;
@@ -534,18 +539,17 @@ export function ProfessorScene({ state }: { state: ProfessorState }) {
         <span className={`scene-status state-${state}`} role="status">
           {labels[state]}
         </span>
-        <button
+        {mode === "full" && <button
           className="scene-pause"
           onClick={() => setPaused((p) => !p)}
           aria-pressed={paused}
         >
           {paused ? "Resume sculpture" : "Pause sculpture"}
-        </button>
+        </button>}
       </div>
       {fallback && (
         <small className="scene-fallback-note">
-          Static sculpture · 3D rendering unavailable. All workspace controls
-          remain available.
+          {mode === "full" ? "Static sculpture · 3D rendering unavailable." : "Lightweight view · 3D is off."} All workspace controls remain available.
         </small>
       )}
     </div>

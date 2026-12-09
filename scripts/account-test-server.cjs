@@ -33,6 +33,7 @@ exports.createAccountTestServer = async () => {
     fs.readFileSync("supabase/migrations/20261020_accounts.sql", "utf8"),
   );
   await db.exec(fs.readFileSync("supabase/migrations/20261023203523_account_session_expiry.sql","utf8"));
+  await db.exec(fs.readFileSync("supabase/migrations/20261020114924_postgres_rate_limit.sql","utf8"));
   await db.exec(fs.readFileSync("supabase/migrations/20261023203523_account_session_expiry.sql","utf8"));
   const sql = async (name, args) => {
     const entries = Object.entries(args);
@@ -124,8 +125,9 @@ exports.createAccountTestServer = async () => {
     sql,
     original,
     key,
-    clearLimits: () => counters.clear(),
+    clearLimits: async () => { counters.clear(); await db.exec("delete from public.hb_rate_limits"); },
     env: {
+      HEISENBERG_RATE_LIMIT_BACKEND: "postgres",
       SUPABASE_URL: `http://127.0.0.1:${database.address().port}`,
       SUPABASE_SERVICE_ROLE_KEY: "synthetic-service",
       HEISENBERG_KEY_SALT: "synthetic-legacy-salt",

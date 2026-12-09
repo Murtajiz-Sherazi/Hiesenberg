@@ -11,7 +11,7 @@ import {
 
 export type MotionMode = "full" | "reduced" | "minimal";
 const MotionContext = createContext({
-  mode: "reduced" as MotionMode,
+  mode: "minimal" as MotionMode,
   trail: true,
   setMode: (_value: MotionMode) => {},
   setTrail: (_value: boolean) => {},
@@ -22,8 +22,8 @@ export function useSpatialMotion() {
 export function SpatialProvider({ children }: { children: ReactNode }) {
   const account=useAccount();
   const storageKey=(name:string)=>`heisenberg.${account?.id}.${name}`;
-  const [mode, setMode] = useState<MotionMode>("reduced");
-  const [trail, setTrail] = useState(true);
+  const [mode, setMode] = useState<MotionMode>("minimal");
+  const [trail, setTrail] = useState(false);
   const manual = useRef(false);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
@@ -34,13 +34,13 @@ export function SpatialProvider({ children }: { children: ReactNode }) {
       if (saved === "full" || saved === "reduced" || saved === "minimal") {
         manual.current = true;
         setMode(saved);
-      } else setMode(media.matches ? "reduced" : "full");
-      setTrail(!account || storage.getItem(storageKey("trail")) !== "off");
+      } else setMode("minimal");
+      setTrail(Boolean(account && storage.getItem(storageKey("trail")) === "on"));
     } catch {
-      setMode(media.matches ? "reduced" : "full");
+      setMode("minimal");
     }
     const sync = () => {
-      if (!manual.current) setMode(media.matches ? "reduced" : "full");
+      if (!manual.current) setMode("minimal");
     };
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
@@ -103,8 +103,8 @@ export function MotionSettings() {
       <span className="eyebrow">Your environment</span>
       <h3>Find your pace.</h3>
       <p>
-        Motion preferences are saved on this device. Your system preference is
-        used until you choose a mode.
+        The lightweight view is the default. Full motion and 3D are optional;
+        your choice is saved on this device.
       </p>
       <label>
         Animation intensity

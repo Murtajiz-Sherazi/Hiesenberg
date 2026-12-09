@@ -113,6 +113,9 @@ async function main() {
     ]);
     await page.goto(base);
     const clock = page.locator(".ambient-timepiece");
+    await expect(page.locator('html')).toHaveAttribute('data-motion','minimal');
+    await expect(page.locator('.scene-canvas canvas')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'R&D',exact:true})).toHaveCount(0);
     await expect(clock).toBeVisible();
     await expect(clock).toHaveAttribute("aria-hidden", "true");
     await expect(clock).toHaveCSS("pointer-events", "none");
@@ -394,6 +397,7 @@ async function main() {
     await followupPage.screenshot({path:'artifacts/accountability-mobile.png',fullPage:true});
     await followupPage.close();
     await page.getByRole("button", { name: "Close chat", exact: true }).click();
+    await page.getByRole("button", {name:"More features",exact:true}).click();
     await page
       .getByRole("button", { name: "Reality Check", exact: true })
       .click();
@@ -472,6 +476,7 @@ async function main() {
     // An external API mutation must be refreshed explicitly; navigation no longer reloads the entire dashboard.
     await page.reload();
     await page.getByRole("button", { name: "Memory", exact: true }).click();
+    await page.getByRole("button", {name:"More features",exact:true}).click();
     await page.getByText("Correct this memory", { exact: true }).click();
     await page.getByLabel("Memory content").fill("Corrected browser memory");
     await page.getByLabel("Memory type",{exact:true}).selectOption("interaction");
@@ -599,7 +604,7 @@ async function main() {
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await expect(page.getByLabel("Animation intensity")).toHaveValue("reduced");
+    await expect(page.getByLabel("Animation intensity")).toHaveValue("minimal");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.getByLabel("Animation intensity").selectOption("full");
     await expect(clock.locator(".timepiece-second")).toBeVisible();
@@ -769,6 +774,9 @@ async function main() {
     const economyPage = await economyContext.newPage();
     economyPage.setDefaultTimeout(10000);
     await economyPage.goto(base);
+    await economyPage.getByRole('button',{name:'Settings',exact:true}).click();
+    await economyPage.getByLabel('Animation intensity').selectOption('full');
+    await economyPage.getByRole('button',{name:'Command Center',exact:true}).click();
     await expect(economyPage.locator(".scene-canvas")).toHaveAttribute(
       "data-quality",
       "economy",

@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin && origin !== expectedOrigin) {
     return NextResponse.json({ error: "Cross-origin mutation refused" }, { status: 403 });
   }
-  if (path === "/login" || path === "/api/auth/login") return NextResponse.next();
+  if (path === "/login" || path === "/api/auth/login" || path === "/demo" && ["GET", "HEAD"].includes(request.method)) return NextResponse.next();
   let authenticated = false;
   try { authenticated = /^v2\.[a-f0-9-]{36}\.[a-f0-9]{64}$/i.test(request.cookies.get(COOKIE_NAME)?.value || ""); } catch { /* Fail closed on configuration errors. */ }
   if (authenticated) {

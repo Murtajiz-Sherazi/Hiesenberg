@@ -53,14 +53,14 @@ test('all supported record mutations require exact proposal approval; rejection 
 test('scheduled inference receives commitment evidence, cannot mutate records and respects no-op/privacy/cooldown',async()=>{
  const threadId='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222';
  const now=new Date('2026-11-09T10:00:00Z');
- let enabled=true,reserved=true,excluded=false,calls=0,budgets=0,commits=[];
+ let enabled=true,reserved=true,excluded=false,calls=0,budgets=0,commits=[],transactions=0;
  let response=JSON.stringify({send:true,topic:'supplier',urgency:'normal',message:'You planned to contact the supplier yesterday. How did it go?'});
  const history=[{id:'promise',role:'user',status:'sent',createdAt:'2026-11-07T10:00:00Z',content:"I'll contact the supplier tomorrow"}];
  const load=createLoader({overrides:{
   '@/lib/accounts/context':{requireAccountContext:()=>({actor:'cloud',account:{id:'owner',account_type:'ADMIN'},sessionId:jobId,sessionDigest:'proof'})},
   '@/lib/accounts/database':{accountRPC:async(name,args)=>{
    if(name==='hb_omni_job_info')return {threadId,settings:{...load('src/omnipresence/policy.ts').DEFAULT_ACCOUNTABILITY,enabled,daysOff:[]}};
-   if(name==='hb_cloud_read_state')return {revision:17};
+   if(name==='hb_cloud_read_state')throw Error('Review must reuse the transaction revision instead of downloading another full snapshot');
    if(name==='hb_omni_review_reserve')return reserved;
    if(name==='hb_omni_review_commit'){commits.push(args);return true;}
    throw Error('Unexpected RPC '+name);
@@ -68,7 +68,7 @@ test('scheduled inference receives commitment evidence, cannot mutate records an
   '@/application/conversations':{getConversation:async()=>({id:threadId,messages:history})},
   '@/ai/contextBuilder':{buildHeisenbergContext:async()=>({goals:[]}),serializeHeisenbergContext:()=>'{"goals":[]}',serializeConversationContext:()=>'{"goals":[]}'},
   '@/application/aiBudget':{reserveAICall:async()=>{budgets++;}},
-  '@/infrastructure/jsonFileRepository':{repository:{runTransaction:async fn=>fn()}},
+  '@/infrastructure/jsonFileRepository':{repository:{runTransaction:async fn=>{transactions++;return fn();},snapshotRevision:()=>17}},
   '@/application/heisenbergService':{HeisenbergService:class{async listSettings(){return [];}async listMemories(){return [];}}},
   '@/domain/memoryKnowledge':{exclusionsFrom:()=>[],sourceExcluded:()=>excluded},
   '@/ai/inference':{runInference:async request=>{calls++;assert.match(request.input,/supplier tomorrow/);assert.match(request.system,/No action tools/);return {text:response};}},
@@ -80,7 +80,7 @@ test('scheduled inference receives commitment evidence, cannot mutate records an
  response='{"send":false}';assert.equal(await reviewAccountability(threadId,now),false);assert.equal(commits.length,1);
  reserved=false;assert.equal(await reviewAccountability(threadId,now),false);assert.equal(calls,2);
  reserved=true;excluded=true;assert.equal(await reviewAccountability(threadId,now),false);assert.equal(calls,2);
- excluded=false;enabled=false;assert.equal(await reviewAccountability(threadId,now),false);assert.equal(calls,2);
+ excluded=false;enabled=false;const before=transactions;assert.equal(await reviewAccountability(threadId,now),false);assert.equal(calls,2);assert.equal(transactions,before,'disabled follow-ups never download the workspace');
 });
 
 test('commitment retrieval preserves older promises and their answers within a bounded prompt',()=>{

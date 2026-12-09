@@ -54,6 +54,8 @@ function PersonalProfessorWorkspace({
   const locked = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const currentThread = useRef(thread);
+  currentThread.current = thread;
 
   useEffect(() => {
     const reveal = () => setOpen(true);
@@ -96,21 +98,30 @@ function PersonalProfessorWorkspace({
   useEffect(() => {
     if (!open || !thread?.id) return;
     const id = thread.id;
-    let active = true, pending = false;
+    let active = true, pending = false, delay = 8000;
+    let timer: number | undefined;
+    const schedule = () => {
+      if (active && document.visibilityState === "visible") timer = window.setTimeout(() => void poll(), delay);
+    };
     const poll = async () => {
-      if (pending || locked.current || document.visibilityState !== "visible") return;
+      if (pending || !active || document.visibilityState !== "visible") return;
+      if (locked.current) { schedule(); return; }
       pending = true;
       const version = refreshVersion.current;
       try {
         const next = await api<Conversation>(`/api/conversations/${id}`);
+        delay = next.updatedAt > (currentThread.current?.updatedAt ?? "") ? 8000 : Math.min(60000, delay * 2);
         if (active && !locked.current && version === refreshVersion.current) {
           setThread(current => current?.id === id && next.updatedAt > current.updatedAt ? next : current);
         }
-      } catch { /* Keep the visible history and draft during temporary outages. */ }
-      finally { pending = false; }
+      } catch { delay = Math.min(120000, delay * 2); /* Preserve the visible history and draft. */ }
+      finally { pending = false; schedule(); }
     };
-    const timer = window.setInterval(() => void poll(), 8000);
-    return () => { active = false; window.clearInterval(timer); };
+    const resume = () => { window.clearTimeout(timer); delay = 8000; void poll(); };
+    schedule();
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => { active = false; window.clearTimeout(timer); window.removeEventListener("focus", resume); document.removeEventListener("visibilitychange", resume); };
   }, [open, thread?.id]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });

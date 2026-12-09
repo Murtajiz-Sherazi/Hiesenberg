@@ -5,6 +5,9 @@ export interface AccountContext {
   account: Account;
   sessionId: string;
   sessionDigest: string;
+  // Scoped to one authenticated GET; never shared across accounts or requests.
+  cacheWorkspaceReads?: boolean;
+  workspaceRead?: Promise<unknown>;
 }
 const contexts = new AsyncLocalStorage<AccountContext>();
 export function requireAccountContext(): AccountContext {

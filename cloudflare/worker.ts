@@ -5,7 +5,7 @@ import type { Account } from "../src/domain/accounts";
 import { withInference } from "../src/ai/inferenceContext";
 import type { InferenceRequest, InferenceResult } from "../src/ai/inference";
 import { processProfessorMessage } from "../src/application/professorConversation";
-import { getConversation } from "../src/application/conversations";
+import { getConversation, type Conversation } from "../src/application/conversations";
 import { reviewAccountability } from "../src/application/accountabilityReview";
 import { workersAIText } from "../src/ai/workersAIResponse";
 import { parseTelegramUpdate, splitTelegramText } from "../src/omnipresence/policy";
@@ -94,6 +94,7 @@ async function drain(env: Env, count = 2) {
         const info = await accountRPC<{ threadId: string; mirrorAfter: string; chatId:string }>("hb_omni_job_info", proof);
         if (job.payload.threadId !== info.threadId) throw Error("Conversation changed");
         let replyThread;
+        let reviewedThread: Conversation | undefined;
         if (job.kind === "inbound") {
           let typing=true;
           let timer:ReturnType<typeof setTimeout>|undefined;
@@ -104,10 +105,10 @@ async function drain(env: Env, count = 2) {
         }
         if ((job.kind === "sync" || job.kind === "review") && env.HEISENBERG_ACCOUNTABILITY_READY === "true") {
           // Review failures must not block ordinary web/Telegram conversation mirroring.
-          try { const sent=await reviewAccountability(info.threadId);await accountRPC("hb_omni_review_result",{...proof,p_outcome:sent?"sent":"not_needed"}); } catch (error) { const code=inferenceFailureCode(error);console.log(JSON.stringify({event:"accountability_review_failed",code}));await accountRPC("hb_omni_review_result",{...proof,p_outcome:"failed",p_code:code}).catch(()=>{}); }
+          try { const sent=await reviewAccountability(info.threadId, undefined, snapshot => { reviewedThread = snapshot; });await accountRPC("hb_omni_review_result",{...proof,p_outcome:sent?"sent":"not_needed"}); } catch (error) { reviewedThread=undefined;const code=inferenceFailureCode(error);console.log(JSON.stringify({event:"accountability_review_failed",code}));await accountRPC("hb_omni_review_result",{...proof,p_outcome:"failed",p_code:code}).catch(()=>{}); }
         }
         if (job.kind === "review") return;
-        const thread = replyThread ?? await getConversation(info.threadId);
+        const thread = replyThread ?? reviewedThread ?? await getConversation(info.threadId);
         const messages=[];
         let through=info.mirrorAfter;
         for (const message of thread.messages) {

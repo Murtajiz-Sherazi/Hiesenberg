@@ -6,23 +6,26 @@ import { PROFESSOR_PARTNERSHIP } from "@/ai/partnership";
 import { PROFESSOR_ROUTINE_IDENTITY } from "@/ai/identity";
 import { runInference } from "@/ai/inference";
 import { reserveAICall } from "@/application/aiBudget";
-import { getConversation } from "@/application/conversations";
+import { getConversation, type Conversation } from "@/application/conversations";
 import { HeisenbergService } from "@/application/heisenbergService";
 import { repository } from "@/infrastructure/jsonFileRepository";
 import { exclusionsFrom, sourceExcluded } from "@/domain/memoryKnowledge";
 import { parseReview, reviewDue, reviewHistory } from "@/omnipresence/accountability";
 import { validateSettings } from "@/omnipresence/policy";
 
-export async function reviewAccountability(threadId: string, now = new Date()) {
-  return repository.runTransaction!(async()=>{
+export async function reviewAccountability(threadId: string, now = new Date(), onSnapshot?: (thread: Conversation | undefined) => void) {
   const context = requireAccountContext();
   if (context.actor !== "cloud" || context.account.id !== "owner" || context.account.account_type !== "ADMIN") throw Error("Owner cloud review required");
   const proof = { p_session: context.sessionId, p_digest: context.sessionDigest };
   const info = await accountRPC<{ settings: unknown; threadId: string; proactiveReceipts?: Record<string, string> }>("hb_omni_job_info", proof);
   if (info.threadId !== threadId) return false;
   const settings = validateSettings(info.settings);
-  const snapshot = await accountRPC<{ revision: number }>("hb_cloud_read_state", proof);
+  // Check quiet/work windows before downloading the workspace at all.
+  if (!reviewDue(settings, {id:threadId,title:"",createdAt:"",updatedAt:"",messages:[]}, now)) return false;
+  return repository.runTransaction!(async()=>{
+  const revision = repository.snapshotRevision();
   const thread = await getConversation(threadId);
+  onSnapshot?.(thread);
   if (thread.messages.length >= 1200) return false;
   // A queued/cancelled question is not evidence that the owner received a question.
   const deliveredMessages = thread.messages.filter(m => !m.proactive || info.proactiveReceipts?.[m.id] === "delivered");
@@ -52,7 +55,8 @@ export async function reviewAccountability(threadId: string, now = new Date()) {
   const message = { id: `review:${context.sessionId}`, role: "assistant", content: review.message, createdAt: now.toISOString(), status: "sent", source: "telegram", proactive: { topic: review.topic, urgency: review.urgency, anchor: history.filter(m => m.role === "user").at(-1)?.id } };
   // Database transaction rechecks the link, settings, revision, interval and delivery state,
   // then appends history and enqueues Telegram together. An intervening reply cancels this draft.
-  const enqueued = await accountRPC<boolean>("hb_omni_review_commit", { ...proof, p_revision: snapshot.revision, p_thread: threadId, p_message: message });
+  const enqueued = await accountRPC<boolean>("hb_omni_review_commit", { ...proof, p_revision: revision, p_thread: threadId, p_message: message });
+  if (enqueued) onSnapshot?.(undefined);
   console.log(JSON.stringify({event:"accountability_review",phase:"commit",enqueued}));
   return enqueued;
   });

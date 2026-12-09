@@ -2,6 +2,12 @@
 
 ## December 10 simplification
 
+### Bandwidth recovery patch
+
+Authenticated web GETs reuse one request-scoped raw workspace snapshot across repository operations, with independent transaction copies and invalidation before any write or CAS retry. Authentication is still verified on every request; no snapshot crosses request/account boundaries. Chat polling backs off from 8 seconds to at most 60 seconds when unchanged, backs off further during errors, stops in hidden tabs and refreshes on return/focus. Follow-up work/quiet windows are checked before loading records. Reviews use the current transaction revision instead of downloading another full document, and unchanged review snapshots are reused for conversation mirroring. Changed/error snapshots are discarded. No follow-up settings, approval authority or personal records are altered.
+
+The website and Worker both need deployment for this patch. `node scripts/deploy-worker-code.mjs` releases the existing Worker without changing database authorization or configuring it against an inaccessible database. Current database restriction still blocks real account acceptance; passing disposable tests is not proof of live recovery. Do not replace current production data with the October backup to bypass the restriction.
+
 The interface defaults to minimal motion and loads WebGL only in explicitly selected full-motion mode. Secondary navigation is behind More features; existing records, deep links and the complete workspace remain available. Previously saved motion choices are preserved.
 
 Run `node scripts/simplify-production.mjs` for preflight or add `--apply` for the authorized production configuration update, then deploy the tested website. This selects the existing free Workers AI gateway for website chat, matching Telegram, without the local Ollama bridge or Gemini fallback in the everyday path. Experimental adapters remain available in source. The script verifies the gateway using synthetic input and prints timing only. It verifies the database limiter before changing the rate-limit backend; a failed preflight preserves the current backend. It never logs credentials or changes personal records.

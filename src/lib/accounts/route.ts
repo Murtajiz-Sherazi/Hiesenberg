@@ -104,7 +104,7 @@ export function withAccount<T extends (...args: any[]) => Promise<Response>>(
             { status: 429, headers: { "Retry-After": String(retry) } },
           );
       }
-      const response = await withAccountContext(context, () =>
+      const response = await withAccountContext({...context, cacheWorkspaceReads: read}, () =>
         handler(...args),
       );
       response.headers.set("Cache-Control", "private, no-store");

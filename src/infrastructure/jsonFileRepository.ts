@@ -258,6 +258,15 @@ export class JsonFileRepository
     });
   }
 
+  snapshotRevision(): number {
+    const current = this.transactions.getStore();
+    if (!current || current.accountId !== requireAccountContext().account.id)
+      throw new Error("An account transaction is required.");
+    const revision = (current.database as Database & {__revision?:number}).__revision;
+    if (typeof revision !== "number") throw new Error("Workspace revision missing.");
+    return revision;
+  }
+
   async runTransaction<T>(operation: () => Promise<T>, savepoint = false): Promise<T> {
     const current = this.transactions.getStore();
     if (current) {
@@ -287,7 +296,13 @@ export class JsonFileRepository
     const state = this.transactions.getStore();
     if (state) return state.database;
     const context = requireAccountContext();
-    const row = await accountRPC<{revision:number;data:Partial<Database>}>(context.actor === "cloud" ? "hb_cloud_read_state" : "hb_read_state", {p_session:context.sessionId,p_digest:context.sessionDigest});
+    const read = () => accountRPC<{revision:number;data:Partial<Database>}>(context.actor === "cloud" ? "hb_cloud_read_state" : "hb_read_state", {p_session:context.sessionId,p_digest:context.sessionDigest});
+    if (context.cacheWorkspaceReads && !context.workspaceRead) {
+      context.workspaceRead = read().catch(error => { context.workspaceRead = undefined; throw error; });
+    }
+    const row = context.cacheWorkspaceReads
+      ? structuredClone(await context.workspaceRead) as {revision:number;data:Partial<Database>}
+      : await read();
     const rows = row ? [row] : [];
     if (!rows.length) throw new Error("Cloud database is not initialized. Apply supabase/schema.sql.");
     const result = normalizeDatabase(rows[0].data);
@@ -302,6 +317,8 @@ export class JsonFileRepository
     if (context.account.account_type === "DEMO") throw new Error("Demo is read-only.");
     const revision = (database as Database & {__revision?:number}).__revision;
     if (typeof revision !== "number") throw new Error("Database revision missing. Refusing unsafe write.");
+    // Invalidate before any write, including failed/ambiguous commits and CAS retries.
+    context.workspaceRead = undefined;
     const updated = await accountRPC<boolean>(context.actor === "cloud" ? "hb_cloud_write_state" : "hb_write_state", { p_session:context.sessionId,p_digest:context.sessionDigest,expected_revision:revision,new_data:database });
     if (updated !== true) throw new StateConflictError();
   }

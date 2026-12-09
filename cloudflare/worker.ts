@@ -120,8 +120,9 @@ async function drain(env: Env, count = 2) {
         await accountRPC("hb_omni_mirror",{...proof,p_thread:thread.id,p_messages:messages,p_through:through,p_metrics:{processingMs:Date.now()-started,kind:job.kind}});
       }));
       success = true;
-    } catch {
-      console.log(JSON.stringify({ event: "job_failed", kind: job.kind }));
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error && typeof error.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "processing_unavailable";
+      console.log(JSON.stringify({ event: "job_failed", kind: job.kind, code }));
       if(job.kind==="inbound")await accountRPC("hb_omni_enqueue",{...proof,p_key:`failure:${job.id}`,p_parts:["I couldn't finish that reply. Your message is saved and I'll retry in the background. You can add more context, or send /stop to cancel."],p_proactive:false}).catch(()=>{});
     }
     await accountRPC("hb_omni_finish", { ...proof, p_success: success });

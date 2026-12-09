@@ -1,5 +1,15 @@
 # Heisenberg deployment and verification
 
+## Current production: Neon recovery migration (December 10)
+
+Production explicitly sets `HEISENBERG_DATABASE_BACKEND=neon`, server-only `DATABASE_URL`, and `HEISENBERG_RATE_LIMIT_BACKEND=postgres`. The Neon project is `summer-night-07590199`, production branch `br-spring-glade-bgkby5kb`, verification branch `br-delicate-night-bgje7d44`, PostgreSQL 17 in Frankfurt. Runtime credentials use a dedicated login with execute-only grants for the app's required protected functions: no direct table access, no administrator privileges and no service_role membership. Original Golden Key hashes and credential-lookup secret are preserved.
+
+The December 7 recovered archive was imported using a direct admin connection, all 17 application tables counted, and workspace JSON compared to the archive. The owner confirmed there were no subsequent local edits. Isolated branch acceptance verified normal chosen-key login, account-isolated goal writes, admin denial and a live free AI reply without modifying the owner's workspace. Expired sessions require fresh sign-in. Stale queued transport work is held rather than replayed; delivery receipts and personal records are preserved.
+
+The existing website address and Telegram bot remain unchanged. The Worker selects Neon with `node scripts/deploy-worker-code.mjs --neon`. Its recovery cron runs every 15 minutes to permit the Free database to sleep between checks; inbound Telegram and normal web wake-ups remain immediate. This replaces the historical one-minute recovery schedule. Free service limits remain real: measure compute, transfer and AI usage. No paid plan was enabled; Argus and Supabase were not deleted. The independently encrypted E: backup and emergency local runtime are retained for recovery, not as an automatically synced source of new changes.
+
+Migration tooling: `postgres-transfer.cjs` imports only allowlisted application COPY data, never SQL from the downloaded archive; an existing target is refused and constraints remain enabled. `configure-neon-runtime.cjs` implements the specifically approved restricted login. `verify-neon-app.cjs` runs synthetic tests only on the verification branch. `prepare-neon-cutover.cjs` preserves workspace digests while holding stale transport work. `activate-neon-web.cjs` uploads only the four required production settings. Administrative and runtime URLs are in ignored `.env.neon*.local` files and must never be committed or exposed to the browser.
+
 ## December 10 simplification
 
 ### Bandwidth recovery patch

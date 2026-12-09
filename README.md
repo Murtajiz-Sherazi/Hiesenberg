@@ -2,7 +2,7 @@
 
 A private, account-isolated operating system for goals, execution, accountability, research and persistent conversations with Professor Heisenberg.
 
-The stack is Next.js, TypeScript, React, Supabase, Gemini and Redis-backed authentication. Existing personal records are preserved; tests use isolated fixtures.
+The production stack is Next.js on Vercel, PostgreSQL on Neon, and a Cloudflare Worker for Telegram, scheduling and free AI. Authentication and throttling use PostgreSQL. Existing personal records are preserved; tests use isolated fixtures. The original Supabase adapter remains available for recovery compatibility, but production selects Neon explicitly.
 
 - Read `DEPLOYMENT.md` for runtime settings, verification and release gates.
 - Read `ENGINEERING_PROGRESS.md` for the current milestone status and next actions.
